@@ -1,0 +1,73 @@
+@import "tailwindcss";
+@import "@fontsource/carlito/400.css";
+@import "@fontsource/carlito/700.css";
+@import "@fontsource-variable/readex-pro";
+
+/* Jetons de design : définis une seule fois. Repris des documents du challenge :
+   bandeau marine, filet doré, titres bleus, encadrés rouge et turquoise.
+   L'identité tunisienne : bleu de Sidi Bou Saïd, rouge du drapeau, étoile à huit branches. */
+@theme {
+  --color-fond: #f3f5f9;          /* page : chaux légèrement bleutée */
+  --color-surface: #ffffff;
+  --color-surface-haut: #e9eef6;
+  --color-filet: #d3dae5;
+  --color-encre: #14263d;         /* texte principal (15:1 sur blanc) */
+  --color-doux: #4d5f78;          /* texte secondaire (6,4:1 sur blanc) */
+
+  --color-marine: #0d2742;        /* bandeau et carte de nuit, comme les PDF */
+  --color-marine-haut: #16365a;
+  --color-or: #e8a200;            /* filet doré des PDF */
+  --color-or-doux: #ffc93c;       /* fenêtres éclairées */
+  --color-bleu: #1f5fae;          /* bleu de Sidi Bou Saïd */
+  --color-bleu-doux: #e3edf9;
+  --color-eteint: #243f60;
+
+  --color-normal: #1f8a5b;
+  --color-surveillance: #2563c9;
+  --color-alerte: #c96a00;
+  --color-confinement: #d7001a;   /* rouge de Tunisie */
+  --color-sans: #fdeeef;          /* encadré « sans protection » des PDF */
+  --color-avec: #e4f4f3;          /* encadré « avec Shield » des PDF */
+  --color-turquoise: #0f7f86;
+
+  --font-titre: "Readex Pro Variable", "Carlito", ui-sans-serif, system-ui, sans-serif;
+  --font-texte: "Carlito", ui-sans-serif, system-ui, sans-serif;
+
+  --radius-champ: 0.375rem;
+  --radius-puce: 999px;
+}
+
+html, body, #racine { height: 100%; }
+
+body {
+  margin: 0;
+  background: var(--color-fond);
+  color: var(--color-encre);
+  font-family: var(--font-texte);
+  font-size: 16px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .titre { font-family: var(--font-titre); letter-spacing: -0.005em; }
+.arabe { font-family: "Readex Pro Variable", sans-serif; direction: rtl; letter-spacing: 0; }
+
+:focus-visible { outline: 2px solid var(--color-bleu); outline-offset: 2px; border-radius: 4px; }
+.sur-marine :focus-visible { outline-color: var(--color-or-doux); }
+
+button { font: inherit; color: inherit; cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+
+* { scrollbar-width: thin; scrollbar-color: var(--color-filet) transparent; }
+
+/* Zellige : étoile à huit branches (khatem) répétée, très discrète. */
+.zellige {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'><g fill='none' stroke='%23ffc93c' stroke-opacity='0.13' stroke-width='1'><rect x='14' y='14' width='28' height='28'/><rect x='14' y='14' width='28' height='28' transform='rotate(45 28 28)'/></g></svg>");
+  background-size: 56px 56px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+}
+@keyframes respiration { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+.respiration { animation: respiration 1.6s ease-in-out infinite; }

@@ -1,0 +1,203 @@
+{
+  "$defs": {
+    "Decision": {
+      "enum": [
+        "accepte",
+        "rejete",
+        "gele",
+        "quarantaine"
+      ],
+      "title": "Decision",
+      "type": "string"
+    },
+    "Raison": {
+      "enum": [
+        "ordre_valide",
+        "signature_invalide",
+        "rejeu",
+        "horodatage_hors_fenetre",
+        "stock_nonces_sature",
+        "compteur_inconnu",
+        "zone_incoherente",
+        "rafale_detectee",
+        "site_critique_quorum",
+        "quorum_atteint",
+        "quorum_refuse",
+        "quorum_expire",
+        "retractation_en_cours",
+        "approbation_enregistree",
+        "mode_degrade",
+        "concentrateur_isole",
+        "confinement_quorum_requis",
+        "bilan_energie_anormal",
+        "score_z_eleve",
+        "derive_cusum",
+        "concentrateur_fige",
+        "concentrateur_en_quarantaine",
+        "changement_etat",
+        "protection_desactivee"
+      ],
+      "title": "Raison",
+      "type": "string"
+    },
+    "TypeEvenement": {
+      "enum": [
+        "ordre",
+        "mesure",
+        "alerte",
+        "decision"
+      ],
+      "title": "TypeEvenement",
+      "type": "string"
+    },
+    "Commande": {
+      "enum": [
+        "coupure",
+        "retablissement",
+        "lecture",
+        "parametrage"
+      ],
+      "title": "Commande",
+      "type": "string"
+    },
+    "Ordre": {
+      "description": "Ordre de commande signé, émis par le centre de contrôle.",
+      "properties": {
+        "compteur_id": {
+          "minLength": 1,
+          "title": "Compteur Id",
+          "type": "string"
+        },
+        "commande": {
+          "$ref": "#/$defs/Commande"
+        },
+        "nonce": {
+          "title": "Nonce",
+          "type": "string"
+        },
+        "horodatage_ms": {
+          "minimum": 0,
+          "title": "Horodatage Ms",
+          "type": "integer"
+        },
+        "operateur": {
+          "minLength": 1,
+          "title": "Operateur",
+          "type": "string"
+        },
+        "zone": {
+          "minLength": 1,
+          "title": "Zone",
+          "type": "string"
+        },
+        "etiquette": {
+          "title": "Etiquette",
+          "type": "string"
+        }
+      },
+      "required": [
+        "compteur_id",
+        "commande",
+        "nonce",
+        "horodatage_ms",
+        "operateur",
+        "zone",
+        "etiquette"
+      ],
+      "title": "Ordre",
+      "type": "object"
+    },
+    "Mesure": {
+      "description": "Mesure de charge remontée par un concentrateur.",
+      "properties": {
+        "compteur_id": {
+          "title": "Compteur Id",
+          "type": "string"
+        },
+        "concentrateur_id": {
+          "title": "Concentrateur Id",
+          "type": "string"
+        },
+        "intervalle": {
+          "minimum": 0,
+          "title": "Intervalle",
+          "type": "integer"
+        },
+        "horodatage_ms": {
+          "minimum": 0,
+          "title": "Horodatage Ms",
+          "type": "integer"
+        },
+        "valeur_kw": {
+          "title": "Valeur Kw",
+          "type": "number"
+        }
+      },
+      "required": [
+        "compteur_id",
+        "concentrateur_id",
+        "intervalle",
+        "horodatage_ms",
+        "valeur_kw"
+      ],
+      "title": "Mesure",
+      "type": "object"
+    }
+  },
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "horodatage_ms": {
+      "minimum": 0,
+      "title": "Horodatage Ms",
+      "type": "integer"
+    },
+    "acteur": {
+      "title": "Acteur",
+      "type": "string"
+    },
+    "zone": {
+      "title": "Zone",
+      "type": "string"
+    },
+    "type": {
+      "$ref": "#/$defs/TypeEvenement"
+    },
+    "cible": {
+      "title": "Cible",
+      "type": "string"
+    },
+    "niveau": {
+      "maximum": 3,
+      "minimum": 0,
+      "title": "Niveau",
+      "type": "integer"
+    },
+    "decision": {
+      "$ref": "#/$defs/Decision"
+    },
+    "raison": {
+      "$ref": "#/$defs/Raison"
+    },
+    "details": {
+      "additionalProperties": true,
+      "title": "Details",
+      "type": "object"
+    }
+  },
+  "required": [
+    "id",
+    "horodatage_ms",
+    "acteur",
+    "zone",
+    "type",
+    "cible",
+    "niveau",
+    "decision",
+    "raison"
+  ],
+  "title": "Evenement",
+  "type": "object"
+}
