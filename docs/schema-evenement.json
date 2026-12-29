@@ -20,6 +20,7 @@
         "compteur_inconnu",
         "zone_incoherente",
         "rafale_detectee",
+        "limite_cumulee",
         "site_critique_quorum",
         "quorum_atteint",
         "quorum_refuse",

@@ -23,6 +23,7 @@ from attacks import SCENARIOS, lancer
 from attacks.monde import construire_monde
 from audit.rapport import generer_rapport_html, generer_rapport_markdown
 from shield.config import Configuration
+from api.demo import installer_demo, verifier_approbation
 
 
 class CorpsScenario(BaseModel):
@@ -32,6 +33,7 @@ class CorpsScenario(BaseModel):
 
 class CorpsApprobation(BaseModel):
     approbateur: str = Field(min_length=1)
+    signature: str = Field(min_length=64, max_length=64)
 
 
 class CorpsTemps(BaseModel):
@@ -58,7 +60,10 @@ def create_app(
             tache = asyncio.create_task(
                 asyncio.to_thread(construire_monde, ctx.cfg.simulation, ctx.cfg.stat)
             )
+        suivi = asyncio.create_task(surveillance.boucle()) if prechauffer else None
         yield
+        if suivi:
+            suivi.cancel()
         if tache:
             tache.cancel()
 
@@ -176,12 +181,14 @@ def create_app(
 
     @app.post("/api/approbations/{demande_id}/approuver")
     async def approuver(demande_id: str, corps: CorpsApprobation):
+        verifier_approbation(ctx, demande_id, "approuver", corps.approbateur, corps.signature)
         evts = ctx.systeme.passerelle.approuver(demande_id, corps.approbateur)
         diffuser_etat()
         return {"evenements": [serialiser_evenement(e) for e in evts]}
 
     @app.post("/api/approbations/{demande_id}/refuser")
     async def refuser(demande_id: str, corps: CorpsApprobation):
+        verifier_approbation(ctx, demande_id, "refuser", corps.approbateur, corps.signature)
         evts = ctx.systeme.passerelle.refuser(demande_id, corps.approbateur)
         diffuser_etat()
         return {"evenements": [serialiser_evenement(e) for e in evts]}
@@ -208,6 +215,8 @@ def create_app(
         ctx.systeme.passerelle.sans_protection = corps.actif
         diffuser_etat()
         return etat_systeme(ctx)
+
+    surveillance = installer_demo(app, ctx, diffuser_etat)
 
     # --- flux en direct ----------------------------------------------------------------
     @app.websocket("/ws/evenements")

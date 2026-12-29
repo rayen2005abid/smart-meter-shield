@@ -38,7 +38,7 @@ class S3Rafale(Scenario):
                 acceptes += 1
             elif evt.decision == Decision.GELE:
                 geles += 1
-                if premier_gel_ms is None and evt.raison == Raison.RAFALE_DETECTEE:
+                if premier_gel_ms is None and evt.raison in (Raison.RAFALE_DETECTEE, Raison.LIMITE_CUMULEE):
                     premier_gel_ms = evt.horodatage_ms
                     seuil_gel = float(evt.details.get("seuil", 0.0))
         alerte = next(

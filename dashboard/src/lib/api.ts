@@ -100,6 +100,26 @@ async function appel<T>(chemin: string, options?: RequestInit): Promise<T> {
 const post = <T>(chemin: string, corps?: unknown) =>
   appel<T>(chemin, { method: "POST", body: corps === undefined ? undefined : JSON.stringify(corps) });
 
+/** Signature HMAC-SHA256 faite dans le navigateur : le code ne circule jamais. */
+async function signer(code: string, d: Demande, action: string) {
+  const enc = new TextEncoder();
+  const cle = await crypto.subtle.importKey("raw", enc.encode(code.trim()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const sig = await crypto.subtle.sign("HMAC", cle, enc.encode(`${d.id}|${action}|${d.compteur_id}|${d.commande}`));
+  return Array.from(new Uint8Array(sig), (o) => o.toString(16).padStart(2, "0")).join("");
+}
+
+export interface Inspection {
+  cas: string; ordre: Record<string, string | number>; octets_signes: string; decision: string; raison: string;
+  libelle: string; niveau: number; details: Record<string, unknown>; ordres_envoyes: number; compteurs_coupes: number;
+}
+export interface Surveillance { injection: string | null; historique: Record<string, number | null>[] }
+export interface Resultats {
+  forges_bloques_pct: number; latence_ms: { mediane: number; p95: number }; gel_rafale_ms_max: number;
+  detection_pct: Record<string, number>; fausses_alertes_pct: number; protocole: string;
+  lente: { sans_shield: number; avant: number; apres: number };
+  repartie: { sans_shield: number; avant: number; apres: number };
+}
+
 export const api = {
   etat: () => appel<EtatSysteme>("/api/etat"),
   topologie: () => appel<Topologie>("/api/topologie"),
@@ -112,10 +132,14 @@ export const api = {
   lancer: (id: string, reinitialiserAvant = true, seed = 0) =>
     post<ResultatScenario>(`/api/scenarios/${id}/lancer`, { seed, reinitialiser_avant: reinitialiserAvant }),
   reinitialiser: () => post<EtatSysteme>("/api/reinitialiser"),
-  approuver: (id: string, approbateur: string) =>
-    post(`/api/approbations/${id}/approuver`, { approbateur }),
-  refuser: (id: string, approbateur: string) =>
-    post(`/api/approbations/${id}/refuser`, { approbateur }),
+  approuver: async (d: Demande, approbateur: string, code: string) =>
+    post(`/api/approbations/${d.id}/approuver`, { approbateur, signature: await signer(code, d, "approuver") }),
+  refuser: async (d: Demande, approbateur: string, code: string) =>
+    post(`/api/approbations/${d.id}/refuser`, { approbateur, signature: await signer(code, d, "refuser") }),
+  inspecter: (cas: string) => appel<Inspection>(`/api/inspecteur/${cas}`),
+  surveillance: () => appel<Surveillance>("/api/surveillance"),
+  injecter: (type: string) => post<Surveillance>(`/api/surveillance/injecter/${type}`),
+  resultats: () => appel<Resultats | null>("/api/resultats"),
   avancer: (ms: number) => post("/api/temps/avancer", { ms }),
   sansProtection: (actif: boolean) => post<EtatSysteme>("/api/mode-demo/sans-protection", { actif }),
 };

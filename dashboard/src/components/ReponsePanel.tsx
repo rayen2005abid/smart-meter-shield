@@ -22,7 +22,7 @@ export function ReponsePanel({ systeme, evenements }: { systeme: EtatSysteme; ev
       <div className="mt-3 flex gap-1.5" role="img" aria-label={`Niveau ${niveau + 1} sur 4`}>
         {ORDRE_ETATS.map((e, i) => (
           <div key={e} className="h-1.5 flex-1 rounded-full transition-colors duration-500"
-            style={{ background: i <= niveau ? COULEUR_ETAT[e] : "#d3dae5" }} />
+            style={{ background: i <= niveau ? COULEUR_ETAT[e] : "#eadcf2" }} />
         ))}
       </div>
       <p className="mt-3 text-sm text-doux">{fr.etatsExplication[etat]}</p>

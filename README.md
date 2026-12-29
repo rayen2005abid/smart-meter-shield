@@ -32,6 +32,14 @@ curl -X POST http://127.0.0.1:8000/api/scenarios/S3/lancer -H "Content-Type: app
 
 Flux d'événements en direct : WebSocket `ws://127.0.0.1:8000/ws/evenements`.
 
+## Démonstration
+
+Quatre vues : réseau en direct, attaque en détail, architecture, gains et résultats.
+Les approbations sont signées : le serveur affiche au démarrage le code de chaque approbateur,
+à saisir dans le panneau « Ordres à approuver ».
+
+Mesures : `.\.venv\Scripts\python.exe -m bench.campagnes` (écrit `bench/resultats.json`).
+
 ## Tests
 
 ```

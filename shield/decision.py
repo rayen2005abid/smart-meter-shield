@@ -113,7 +113,7 @@ class AutomateReponse:
     def _ecouter(self, evt: Evenement) -> None:
         if evt.raison == Raison.CHANGEMENT_ETAT:
             return
-        if evt.raison == Raison.RAFALE_DETECTEE:
+        if evt.raison in (Raison.RAFALE_DETECTEE, Raison.LIMITE_CUMULEE):
             self.signaler(0.9, evt.horodatage_ms, "rafale d'ordres sensibles")
         elif evt.raison in (Raison.SIGNATURE_INVALIDE, Raison.REJEU):
             self._rejets_auth.append(evt.horodatage_ms)

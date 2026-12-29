@@ -1,3 +1,4 @@
+import type { Demande } from "../lib/api";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import {
   api,
@@ -158,11 +159,11 @@ export function useSysteme() {
       try { await api.reinitialiser(); dispatch({ t: "erreur", message: null }); }
       catch (e) { dispatch({ t: "erreur", message: e instanceof Error ? e.message : "Erreur inattendue." }); }
     },
-    async approuver(id: string, qui: string) {
-      try { await api.approuver(id, qui); } catch (e) { dispatch({ t: "erreur", message: (e as Error).message }); }
+    async approuver(d: Demande, qui: string, code: string) {
+      try { await api.approuver(d, qui, code); } catch (e) { dispatch({ t: "erreur", message: (e as Error).message }); }
     },
-    async refuser(id: string, qui: string) {
-      try { await api.refuser(id, qui); } catch (e) { dispatch({ t: "erreur", message: (e as Error).message }); }
+    async refuser(d: Demande, qui: string, code: string) {
+      try { await api.refuser(d, qui, code); } catch (e) { dispatch({ t: "erreur", message: (e as Error).message }); }
     },
     async avancer(ms: number) {
       try { await api.avancer(ms); } catch (e) { dispatch({ t: "erreur", message: (e as Error).message }); }

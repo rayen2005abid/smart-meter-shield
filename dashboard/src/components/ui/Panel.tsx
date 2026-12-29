@@ -21,7 +21,7 @@ export function Bouton({ children, onClick, disabled, variante = "base", classNa
 }) {
   const styles = {
     base: "border border-filet bg-surface hover:bg-surface-haut",
-    principal: "border border-bleu bg-bleu text-white hover:bg-[#184d8e]",
+    principal: "border border-bleu bg-bleu text-white hover:brightness-110",
     discret: "border border-transparent text-bleu hover:bg-bleu-doux",
     marine: "border border-white/30 bg-white/5 text-white hover:bg-white/15",
   }[variante];

@@ -1,0 +1,6 @@
+// Rend un tronçon du film image par image. node outils/rendre.mjs <dossier> <ffmpeg> <début> <fin> <port> [ips]
+import { spawn } from "node:child_process"; import { ouvrir } from "./cdp.mjs";
+const [dos, ff, a, b, port, ips = 30] = process.argv.slice(2), f = spawn(ff, ["-y", "-loglevel", "error", "-f", "image2pipe", "-c:v", "mjpeg", "-framerate", ips, "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-threads", "2", "-crf", "18", "-pix_fmt", "yuv420p", `${dos}/t-${String(a).padStart(3, "0")}.mp4`], { stdio: ["pipe", "inherit", "inherit"] });
+const p = await ouvrir(new URL("../index.html", import.meta.url).href + "?t=0", { largeur: 1920, hauteur: 1080, profil: `${dos}/pr${port}`, port: +port }); for (let i = 0; i < 240 && !(await p.js("window.__pret===true")); i++) await p.dormir(250);
+const n0 = Math.round(a * ips), n1 = Math.round(b * ips), d = Date.now(); for (let n = n0; n < n1; n++) { await p.js(`__image(${n / ips})`); if (!f.stdin.write(await p.image("jpeg", 93))) await new Promise((r) => f.stdin.once("drain", r)); }
+f.stdin.end(); await new Promise((r) => f.on("close", r)); console.log(a, "-", b, ":", n1 - n0, "images,", Math.round((Date.now() - d) / (n1 - n0)), "ms/image", p.messages.join("\n") || "aucune erreur"); await p.fermer();

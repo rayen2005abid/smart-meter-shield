@@ -1,0 +1,1 @@
+{"name":"film-smart-meter-shield","private":true,"type":"module","scripts":{"build":"node outils/build.mjs"},"dependencies":{"@fontsource-variable/bricolage-grotesque":"^6.0.2","@fontsource-variable/readex-pro":"^6.0.1","esbuild":"^0.28.2","three":"^0.188.0"}}

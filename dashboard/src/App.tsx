@@ -7,6 +7,7 @@ import { ConsoleScenarios } from "./components/ConsoleScenarios";
 import { JournalMetriques } from "./components/JournalMetriques";
 import { Comparaison } from "./components/Comparaison";
 import { Bouton } from "./components/ui/Panel";
+import { VueArchitecture, VueAttaque, VueGains } from "./components/Vues";
 import { useSysteme } from "./state/store";
 import { COULEUR_ETAT_NUIT } from "./lib/couleurs";
 
@@ -22,6 +23,7 @@ export default function App() {
   const { etat, actions } = useSysteme();
   const [presentation, setPresentation] = useState(false);
   const [comparaison, setComparaison] = useState(false);
+  const [vue, setVue] = useState(() => window.location.hash.slice(1) || "reseau");
   const { systeme, topologie } = etat;
 
   useEffect(() => {
@@ -40,8 +42,8 @@ export default function App() {
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="flex items-center gap-3.5">
             <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden>
-              <path d="M20 2 L34 7.5 V19 C34 27.5 28 34.5 20 38 C12 34.5 6 27.5 6 19 V7.5 Z" fill="#16365a" stroke={couleur} strokeWidth="2.2" />
-              <path d={KHATEM} fill="#ffc93c" />
+              <path d="M20 2 L34 7.5 V19 C34 27.5 28 34.5 20 38 C12 34.5 6 27.5 6 19 V7.5 Z" fill="#4e3a85" stroke={couleur} strokeWidth="2.2" />
+              <path d={KHATEM} fill="#ffd66b" />
             </svg>
             <div>
               {!presentation && <p className="text-[13px] font-bold leading-tight text-or-doux">{fr.entete.defi}</p>}
@@ -76,6 +78,13 @@ export default function App() {
         </p>
       )}
 
+      <nav aria-label="Vues" className="flex flex-wrap gap-2 border-b border-filet bg-surface px-5 py-2">
+        {[["reseau", "🏘️ Réseau en direct"], ["attaque", "🔍 Attaque en détail"], ["architecture", "🧩 Architecture"], ["gains", "✨ Gains et résultats"]].map(([id, nom]) => (
+          <button key={id} type="button" aria-current={vue === id ? "page" : undefined} onClick={() => { setVue(id); window.location.hash = id; }}
+            className={`rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${vue === id ? "bg-bleu text-white" : "bg-bleu-doux text-bleu hover:brightness-95"}`}>{nom}</button>
+        ))}
+      </nav>
+
       {etat.erreur && (
         <p role="alert" className="flex items-center justify-between gap-4 border-b border-confinement/50 bg-confinement/10 px-5 py-2 text-sm text-encre">
           <span>{etat.erreur === "Impossible de joindre l'API." ? fr.connexion.erreurApi : etat.erreur}</span>
@@ -83,13 +92,16 @@ export default function App() {
         </p>
       )}
 
-      <main className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px]">
+      {vue === "attaque" && <VueAttaque />}
+      {vue === "architecture" && <VueArchitecture />}
+      {vue === "gains" && <VueGains />}
+      <main hidden={vue !== "reseau"} style={vue !== "reseau" ? { display: "none" } : undefined} className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="flex min-h-0 flex-col">
           <h2 className="sr-only">{fr.carte.titre}</h2>
           <div className="sur-marine zellige flex min-h-0 flex-1 flex-col bg-marine text-white">
             {systeme && (
               <p className="titre flex flex-wrap items-baseline gap-x-3 px-5 pt-3 leading-none">
-                <span className="text-5xl font-bold tabular-nums" style={{ color: systeme.compteurs_coupes > 0 ? "#ff6b78" : "#ffc93c" }}>
+                <span className="text-5xl font-bold tabular-nums" style={{ color: systeme.compteurs_coupes > 0 ? "#ff6b78" : "#ffd66b" }}>
                   {fr.nombre.format(systeme.compteurs_total - systeme.compteurs_coupes)}
                 </span>
                 <span className="text-base font-normal text-white/80">sur {fr.nombre.format(systeme.compteurs_total)} compteurs alimentés</span>

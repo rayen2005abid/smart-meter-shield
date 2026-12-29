@@ -17,7 +17,7 @@ from collections import deque
 from dataclasses import dataclass, field
 
 from shield.config import ConfigMasse
-from shield.events import Ordre, Raison
+from shield.events import Commande, Ordre, Raison
 
 Cle = tuple[str, str]  # (opérateur, zone)
 
@@ -27,7 +27,8 @@ class EtatMasse:
     historique: dict[Cle, deque[int]] = field(default_factory=dict)
     lambdas: dict[Cle, float] = field(default_factory=dict)
     figee: bool = False
-
+    coupures_recentes: deque[int] = field(default_factory=deque)
+    compteurs_coupes: set[str] = field(default_factory=set)
 
 @dataclass(frozen=True)
 class VerdictMasse:
@@ -62,6 +63,10 @@ def calibrer(
     for cle, n in comptes.items():
         etat.lambdas[cle] = max(n / nb_fenetres, 0.1)
     etat.figee = True
+    # Le trafic de calibrage ne compte pas dans les limites cumulées.
+    etat.historique.clear()
+    etat.coupures_recentes.clear()
+    etat.compteurs_coupes.clear()
     return etat
 
 
@@ -92,4 +97,23 @@ def evaluer(
         return etat, VerdictMasse(False, Raison.SITE_CRITIQUE_QUORUM, details)
     if n > limite:
         return etat, VerdictMasse(False, Raison.RAFALE_DETECTEE, details)
+    # Limites cumulées : arrêtent l'attaque lente ou répartie entre zones et opérateurs.
+    if ordre.commande == Commande.COUPURE:
+        recentes = etat.coupures_recentes
+        while recentes and recentes[0] <= debut:
+            recentes.popleft()
+        recentes.append(maintenant_ms)
+        total = len(etat.compteurs_coupes | {ordre.compteur_id})
+        for portee, compte, maximum in (
+            ("coupures sur le réseau en 10 s", len(recentes), cfg.max_coupures_fenetre),
+            ("compteurs coupés sans quorum", total, cfg.max_compteurs_coupes),
+        ):
+            if compte > maximum:
+                return etat, VerdictMasse(
+                    False, Raison.LIMITE_CUMULEE,
+                    {**details, "portee": portee, "n_cumul": compte, "maximum": maximum},
+                )
+        etat.compteurs_coupes.add(ordre.compteur_id)
+    else:
+        etat.compteurs_coupes.discard(ordre.compteur_id)
     return etat, VerdictMasse(True, None, details)

@@ -41,6 +41,7 @@ class Raison(str, Enum):
     COMPTEUR_INCONNU = "compteur_inconnu"
     ZONE_INCOHERENTE = "zone_incoherente"
     RAFALE_DETECTEE = "rafale_detectee"
+    LIMITE_CUMULEE = "limite_cumulee"
     SITE_CRITIQUE_QUORUM = "site_critique_quorum"
     QUORUM_ATTEINT = "quorum_atteint"
     QUORUM_REFUSE = "quorum_refuse"
@@ -67,6 +68,7 @@ LIBELLES_RAISON: dict[Raison, str] = {
     Raison.STOCK_NONCES_SATURE: "Trop d'ordres récents : protection anti-rejeu saturée",
     Raison.COMPTEUR_INCONNU: "Compteur inconnu",
     Raison.ZONE_INCOHERENTE: "Zone de l'ordre incohérente avec celle du compteur",
+    Raison.LIMITE_CUMULEE: "Limite cumulée de coupures dépassée : ordre gelé",
     Raison.RAFALE_DETECTEE: "Rafale d'ordres sensibles anormale : ordre gelé",
     Raison.SITE_CRITIQUE_QUORUM: "Site critique : approbation par quorum exigée",
     Raison.QUORUM_ATTEINT: "Quorum atteint : ordre autorisé",

@@ -1,3 +1,4 @@
+from api.demo import code_approbateur, signer_approbation
 import pytest
 from fastapi.testclient import TestClient
 
@@ -70,16 +71,16 @@ def test_quorum_de_bout_en_bout_par_l_api(client):
     d = ouvertes[0]
     cible = d["compteur_id"]
     # approbateur inconnu : refusé
-    r = client.post(f"/api/approbations/{d['id']}/approuver", json={"approbateur": "intrus"})
+    r = envoyer(client, d['id'], "approuver", "intrus")
     assert r.status_code == 403 and r.json()["erreur"]["code"] == "approbateur_inconnu"
     # le scénario S4 a déjà enregistré l'approbation de approbateur-1 (compromis) :
     # la répéter ne compte pas une seconde fois, même après le délai de rétractation
     for _ in range(2):
-        client.post(f"/api/approbations/{d['id']}/approuver", json={"approbateur": "approbateur-1"})
+        envoyer(client, d['id'], "approuver", "approbateur-1")
     client.post("/api/temps/avancer", json={"ms": 5000})
     assert all(s["alimente"] for s in client.get("/api/etat").json()["sites_critiques"])
     # une seconde identité DISTINCTE atteint le quorum ; l'ordre attend le délai de rétractation
-    client.post(f"/api/approbations/{d['id']}/approuver", json={"approbateur": "approbateur-2"})
+    envoyer(client, d['id'], "approuver", "approbateur-2")
     assert all(s["alimente"] for s in client.get("/api/etat").json()["sites_critiques"])
     r = client.post("/api/temps/avancer", json={"ms": 2000})
     assert any(e["raison"] == "quorum_atteint" for e in r.json()["evenements"])
@@ -88,20 +89,20 @@ def test_quorum_de_bout_en_bout_par_l_api(client):
 
 
 def test_demande_inconnue_et_cloturee(client):
-    r = client.post("/api/approbations/dem-99999/approuver", json={"approbateur": "approbateur-1"})
+    r = envoyer(client, "dem-99999", "approuver", "approbateur-1")
     assert r.status_code == 404 and r.json()["erreur"]["code"] == "demande_inconnue"
     client.post("/api/scenarios/S4/lancer")
     d = client.get("/api/approbations").json()[0]["id"]
     client.post("/api/temps/avancer", json={"ms": 70_000})  # expiration
-    r = client.post(f"/api/approbations/{d}/approuver", json={"approbateur": "approbateur-1"})
+    r = envoyer(client, d, "approuver", "approbateur-1")
     assert r.status_code == 409 and r.json()["erreur"]["code"] == "demande_cloturee"
 
 
 def test_refus_par_deux_approbateurs(client):
     client.post("/api/scenarios/S4/lancer")
     d = client.get("/api/approbations").json()[0]["id"]
-    client.post(f"/api/approbations/{d}/refuser", json={"approbateur": "approbateur-1"})
-    r = client.post(f"/api/approbations/{d}/refuser", json={"approbateur": "approbateur-2"})
+    envoyer(client, d, "refuser", "approbateur-1")
+    r = envoyer(client, d, "refuser", "approbateur-2")
     assert r.json()["evenements"][0]["raison"] == "quorum_refuse"
 
 
@@ -223,3 +224,20 @@ def test_tableau_de_bord_servi_par_l_api_quand_il_est_compile(client):
         assert r.status_code == 200 and 'lang="fr"' in r.text and "Smart Meter Shield" in r.text
     # les routes de l'API ne sont jamais masquées par les fichiers statiques
     assert client.get("/api/sante").json()["statut"] == "ok"
+
+
+def envoyer(client, demande_id, action, approbateur):
+    """Envoie une approbation signée avec le code de l'approbateur."""
+    ctx = client.app.state.ctx
+    d = {d["id"]: d for d in client.get("/api/approbations").json()}.get(demande_id, {})
+    sig = signer_approbation(code_approbateur(ctx.cle_maitre, approbateur), demande_id, action,
+                             d.get("compteur_id", ""), d.get("commande", ""))
+    return client.post(f"/api/approbations/{demande_id}/{action}",
+                       json={"approbateur": approbateur, "signature": sig})
+
+
+def test_approbation_mal_signee_refusee(client):
+    client.post("/api/scenarios/S4/lancer", json={"seed": 1})
+    d = client.get("/api/approbations").json()[0]["id"]
+    r = client.post(f"/api/approbations/{d}/approuver", json={"approbateur": "approbateur-1", "signature": "0" * 64})
+    assert r.status_code == 403

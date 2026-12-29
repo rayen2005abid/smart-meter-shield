@@ -105,26 +105,26 @@ export function CarteQuartier(p: Props) {
       if (pays) {
         ctx.beginPath();
         for (const anneau of pays.contours) { anneau.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y))); ctx.closePath(); }
-        ctx.fillStyle = "rgba(255,201,60,0.07)"; ctx.fill();
-        ctx.lineWidth = 1.6; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(255,201,60,0.6)"; ctx.stroke();
+        ctx.fillStyle = "rgba(255,214,107,0.07)"; ctx.fill();
+        ctx.lineWidth = 1.6; ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(255,214,107,0.6)"; ctx.stroke();
         for (const v of pays.villes) {
           const z = dispo.zones[v.zone];
           const gauche = z.cx < v.x;
           const bx = gauche ? z.cx + z.rayon : z.cx - z.rayon, by = z.cy;
           ctx.beginPath(); ctx.moveTo(v.x, v.y); ctx.bezierCurveTo(v.x + (bx - v.x) * 0.5, v.y, v.x + (bx - v.x) * 0.5, by, bx, by);
-          ctx.setLineDash([4, 5]); ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(255,201,60,0.5)"; ctx.stroke(); ctx.setLineDash([]);
+          ctx.setLineDash([4, 5]); ctx.lineWidth = 1.2; ctx.strokeStyle = "rgba(255,214,107,0.5)"; ctx.stroke(); ctx.setLineDash([]);
           const coupe = (pr.coupesParZone[z.id] ?? 0) > 0;
           const pulse = 0.5 + 0.5 * Math.sin(now / 420 + v.zone);
           ctx.beginPath(); ctx.arc(v.x, v.y, 7 + 3 * pulse, 0, Math.PI * 2);
-          ctx.fillStyle = coupe ? `rgba(255,90,106,${0.25 + 0.15 * pulse})` : `rgba(255,201,60,${0.18 + 0.12 * pulse})`; ctx.fill();
-          ctx.beginPath(); ctx.arc(v.x, v.y, 3.6, 0, Math.PI * 2); ctx.fillStyle = coupe ? "#ff5a6a" : "#ffc93c"; ctx.fill();
+          ctx.fillStyle = coupe ? `rgba(255,90,106,${0.25 + 0.15 * pulse})` : `rgba(255,214,107,${0.18 + 0.12 * pulse})`; ctx.fill();
+          ctx.beginPath(); ctx.arc(v.x, v.y, 3.6, 0, Math.PI * 2); ctx.fillStyle = coupe ? "#ff5a6a" : "#ffd66b"; ctx.fill();
         }
       }
 
       // Quartiers : dôme du bouclier et libellés
       for (const z of dispo.zones) {
         ctx.beginPath(); ctx.arc(z.cx, z.cy, z.rayon, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(22,54,90,0.55)"; ctx.fill();
+        ctx.fillStyle = "rgba(93,70,150,0.55)"; ctx.fill();
         ctx.lineWidth = pr.bouclierActif ? 1.6 : 1.2;
         ctx.setLineDash(pr.bouclierActif ? [] : [5, 6]);
         ctx.strokeStyle = pr.bouclierActif ? hexAlpha(pr.couleurEtat, 0.55) : "rgba(255,90,106,0.45)";
@@ -142,7 +142,7 @@ export function CarteQuartier(p: Props) {
         }
       }
       // Liaisons concentrateur - transformateur
-      ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,201,60,0.28)";
+      ctx.lineWidth = 1; ctx.strokeStyle = "rgba(255,214,107,0.28)";
       for (const c of dispo.concentrateurs) { ctx.beginPath(); ctx.moveTo(c.tx, c.ty); ctx.lineTo(c.x, c.y); ctx.stroke(); }
 
       // Compteurs : fenêtres éclairées
@@ -155,8 +155,8 @@ export function CarteQuartier(p: Props) {
         }
         if (m.critique) continue;
         const l = a.lum;
-        if (l > 0.02) { ctx.fillStyle = `rgba(255,201,60,${0.16 * l})`; ctx.fillRect(m.x - 2.6, m.y - 2.6, 5.2, 5.2); }
-        ctx.fillStyle = l > 0.5 ? `rgba(255,201,60,${0.35 + 0.65 * l})` : "#243f60";
+        if (l > 0.02) { ctx.fillStyle = `rgba(255,214,107,${0.16 * l})`; ctx.fillRect(m.x - 2.6, m.y - 2.6, 5.2, 5.2); }
+        ctx.fillStyle = l > 0.5 ? `rgba(255,214,107,${0.35 + 0.65 * l})` : "#5a4a86";
         ctx.fillRect(m.x - 1.5, m.y - 1.5, 3, 3);
       }
       // Sites critiques
@@ -170,11 +170,11 @@ export function CarteQuartier(p: Props) {
       for (const c of dispo.concentrateurs) {
         const isole = pr.isoles.includes(c.id);
         khatem(ctx, c.x, c.y, 6.5);
-        ctx.fillStyle = isole ? "#ff5a6a" : "#16365a"; ctx.strokeStyle = isole ? "#ff5a6a" : "#8fb8ff"; ctx.lineWidth = 1.4;
+        ctx.fillStyle = isole ? "#ff5a6a" : "#4e3a85"; ctx.strokeStyle = isole ? "#ff5a6a" : "#c9b3ff"; ctx.lineWidth = 1.4;
         ctx.fill(); ctx.stroke();
       }
       for (const z of dispo.zones) {
-        ctx.fillStyle = "#0d2742"; ctx.strokeStyle = "#ffc93c"; ctx.lineWidth = 2;
+        ctx.fillStyle = "#3b2b66"; ctx.strokeStyle = "#ffd66b"; ctx.lineWidth = 2;
         hexagone(ctx, z.cx, z.cy, 9); ctx.fill(); ctx.stroke();
       }
 
@@ -248,10 +248,10 @@ function hexagone(ctx: CanvasRenderingContext2D, x: number, y: number, r: number
   ctx.closePath();
 }
 function dessinerSite(ctx: CanvasRenderingContext2D, x: number, y: number, nature: string, allume: boolean, now: number, compact: boolean) {
-  const couleur = allume ? "#ffc93c" : "#ff5a6a";
+  const couleur = allume ? "#ffd66b" : "#ff5a6a";
   const pulse = allume ? 0 : 0.5 + 0.5 * Math.sin(now / 160);
   ctx.beginPath(); ctx.arc(x, y, 9.5, 0, Math.PI * 2);
-  ctx.fillStyle = allume ? "rgba(255,201,60,0.18)" : `rgba(255,90,106,${0.2 + 0.25 * pulse})`; ctx.fill();
+  ctx.fillStyle = allume ? "rgba(255,214,107,0.18)" : `rgba(255,90,106,${0.2 + 0.25 * pulse})`; ctx.fill();
   ctx.lineWidth = 1.8; ctx.strokeStyle = couleur; ctx.stroke();
   ctx.fillStyle = couleur;
   if (nature === "hopital") { ctx.fillRect(x - 1.6, y - 5, 3.2, 10); ctx.fillRect(x - 5, y - 1.6, 10, 3.2); }
@@ -259,7 +259,7 @@ function dessinerSite(ctx: CanvasRenderingContext2D, x: number, y: number, natur
   if (!compact) {
     ctx.font = "700 15px Carlito, sans-serif"; ctx.textAlign = "left";
     const nom = nature === "hopital" ? fr.carte.hopital : fr.carte.pompage;
-    ctx.lineWidth = 4; ctx.strokeStyle = "#0d2742"; ctx.lineJoin = "round"; ctx.strokeText(nom, x + 14, y + 4);
+    ctx.lineWidth = 4; ctx.strokeStyle = "#3b2b66"; ctx.lineJoin = "round"; ctx.strokeText(nom, x + 14, y + 4);
     ctx.fillStyle = "#ffffff"; ctx.fillText(nom, x + 14, y + 4);
   }
 }

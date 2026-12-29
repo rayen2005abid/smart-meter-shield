@@ -1,11 +1,12 @@
+import { useState } from "react";
 import { Panel, Bouton } from "./ui/Panel";
 import { fr, libellesRaisonGel } from "../i18n/fr";
 import type { Demande, EtatSysteme } from "../lib/api";
 
 interface Props {
   systeme: EtatSysteme;
-  approuver: (id: string, qui: string) => void;
-  refuser: (id: string, qui: string) => void;
+  approuver: (d: Demande, qui: string, code: string) => void;
+  refuser: (d: Demande, qui: string, code: string) => void;
   avancer: (ms: number) => void;
 }
 
@@ -24,6 +25,7 @@ export function ApprobationsPanel({ systeme, approuver, refuser, avancer }: Prop
   const maxCartes = cartesVisibles(ouvertes.length);
   const visibles = tri.slice(0, maxCartes);
   const requis = systeme.quorum_requis;
+  const [codes, setCodes] = useState<Record<string, string>>({});
 
   return (
     <Panel titre={fr.quorum.titre} id="titre-quorum"
@@ -32,6 +34,17 @@ export function ApprobationsPanel({ systeme, approuver, refuser, avancer }: Prop
         <p className="text-sm text-doux">{fr.quorum.vide}</p>
       ) : (
         <>
+          <fieldset className="mb-3 rounded-champ bg-bleu-doux p-2.5">
+            <legend className="sr-only">Codes personnels des approbateurs</legend>
+            <p className="mb-1.5 text-[13px] text-doux">Chaque approbateur signe avec son code (affiché au démarrage du serveur).</p>
+            <div className="flex gap-1.5">
+              {systeme.approbateurs.map((a, i) => (
+                <input key={a} type="password" autoComplete="off" aria-label={`Code de l'approbateur ${i + 1}`} placeholder={`Code ${i + 1}`}
+                  value={codes[a] ?? ""} onChange={(e) => setCodes({ ...codes, [a]: e.target.value })}
+                  className="w-0 flex-1 rounded-champ border border-filet bg-surface px-2 py-1 text-sm" />
+              ))}
+            </div>
+          </fieldset>
           <ul className="space-y-3">
             {visibles.map((d) => {
               const retractation = d.statut === "approuvee_retractation";
@@ -62,8 +75,8 @@ export function ApprobationsPanel({ systeme, approuver, refuser, avancer }: Prop
                             {ok ? <><span aria-hidden> ✓</span><span className="sr-only"> approuvé</span></> : non ? <><span aria-hidden> ✗</span><span className="sr-only"> refusé</span></> : null}
                           </span>
                           <span className="flex gap-1.5">
-                            <Bouton onClick={() => approuver(d.id, a)} disabled={ok} className="!px-2 !py-0.5 !text-[13px]">{fr.quorum.approuver}</Bouton>
-                            <Bouton onClick={() => refuser(d.id, a)} disabled={non} variante="discret" className="!px-2 !py-0.5 !text-[13px]">{fr.quorum.refuser}</Bouton>
+                            <Bouton onClick={() => approuver(d, a, codes[a] ?? "")} disabled={ok} className="!px-2 !py-0.5 !text-[13px]">{fr.quorum.approuver}</Bouton>
+                            <Bouton onClick={() => refuser(d, a, codes[a] ?? "")} disabled={non} variante="discret" className="!px-2 !py-0.5 !text-[13px]">{fr.quorum.refuser}</Bouton>
                           </span>
                         </li>
                       );

@@ -1,0 +1,38 @@
+// Bande-son originale synthétisée (aucun fichier audio, aucun droit à demander).
+import { alea, borne } from "./outils.js";
+let C, sortie, bus;
+const hz = (n) => 440 * 2 ** ((n - 69) / 12);
+export function arreter() { if (C) { C.close(); C = null; } }
+export function creerContexte() { return new AudioContext(); }
+export function jouer(t0, fin, ctx = creerContexte()) {
+  C = ctx; const base = C.currentTime + 0.05, r = alea(4); sortie = C.createDynamicsCompressor(); bus = C.createGain(); bus.gain.value = 0.85; bus.connect(sortie); sortie.connect(C.destination);
+  const conv = C.createConvolver(), ir = C.createBuffer(2, C.sampleRate * 3, C.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < d.length; i++) d[i] = (r() * 2 - 1) * (1 - i / d.length) ** 3; } conv.buffer = ir; const rv = C.createGain(); rv.gain.value = 0.32; conv.connect(rv); rv.connect(bus);
+  const bruit = C.createBuffer(1, C.sampleRate * 2, C.sampleRate); { const d = bruit.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = r() * 2 - 1; }
+  const env = (a, d, v, att = 0.01) => { const g = C.createGain(), q = base + a - t0; g.gain.setValueAtTime(0.0001, Math.max(base, q)); g.gain.linearRampToValueAtTime(v, Math.max(base, q) + att); g.gain.exponentialRampToValueAtTime(0.0001, Math.max(base, q) + d); g.connect(bus); g.connect(conv); return g; };
+  const osc = (a, d, f, v, type = "sine", att, f2) => { if (a < t0 - 0.02 || a > fin) return; const o = C.createOscillator(), q = Math.max(base, base + a - t0); o.type = type; o.frequency.setValueAtTime(f, q); if (f2) o.frequency.exponentialRampToValueAtTime(f2, q + d); o.connect(env(a, d, v, att)); o.start(q); o.stop(q + d + 0.05); };
+  const souffle = (a, d, v, f1, f2, att = 0.01, Q = 1, type = "bandpass") => { if (a < t0 - 0.02 || a > fin) return; const s = C.createBufferSource(), f = C.createBiquadFilter(), q = Math.max(base, base + a - t0); s.buffer = bruit; s.loop = true; f.type = type; f.Q.value = Q; f.frequency.setValueAtTime(f1, q); f.frequency.exponentialRampToValueAtTime(f2, q + d); s.connect(f); f.connect(env(a, d, v, att)); s.start(q); s.stop(q + d + 0.05); };
+  const nappe = (a, b, notes, v, coupe = 700) => { if (b <= t0) return; const q = Math.max(base, base + a - t0), e = base + b - t0, g = C.createGain(), f = C.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = coupe; g.gain.setValueAtTime(0.0001, q); g.gain.linearRampToValueAtTime(v, Math.min(q + 1.6, (q + e) / 2)); g.gain.setValueAtTime(v, Math.max(q + 1.6, e - 0.4)); g.gain.linearRampToValueAtTime(0.0001, e + 1.4); f.connect(g); g.connect(bus); g.connect(conv); for (const n of notes) for (const x of [-4, 5]) { const o = C.createOscillator(); o.type = "sawtooth"; o.frequency.value = hz(n); o.detune.value = x; const h = C.createGain(); h.gain.value = 0.16; o.connect(h); h.connect(f); o.start(q); o.stop(e + 1.5); } };
+  const piano = (a, n, v = 0.16) => { osc(a, 2.6, hz(n), v, "sine", 0.004); osc(a, 1.3, hz(n) * 2, v * 0.35, "sine", 0.003); osc(a, 0.5, hz(n) * 3.01, v * 0.14, "triangle", 0.002); };
+  const boum = (a, v = 0.9) => { osc(a, 2.4, 95, v, "sine", 0.005, 27); souffle(a, 1.2, v * 0.4, 500, 60, 0.004, 0.6, "lowpass"); };
+  // calme : ré mineur
+  [[1, 9, [38, 50, 57, 62]], [9, 15, [34, 46, 53, 62]], [15, 21, [41, 48, 57, 60]], [21, 27.4, [36, 48, 55, 64]], [27.4, 33, [38, 50, 57, 62]]].forEach(([a, b, n]) => nappe(a, b, n, 0.15, 620));
+  [[4, 74], [5, 69], [6, 77], [7.5, 76], [9, 74], [10, 65], [11, 70], [12.5, 69], [15, 72], [16, 69], [17, 77], [18.5, 76], [20, 72], [21, 67], [22, 76], [23.5, 74], [25, 72], [27.5, 74], [28.5, 69], [29.5, 77], [31, 76]].forEach(([a, n]) => piano(a, n)); souffle(3.4, 12, 0.05, 400, 700, 3, 0.4);
+  for (let a = 15.4; a < 27; a += 4.18) { souffle(a, 1.8, 0.045, 900, 1500, 0.8, 0.7); souffle(a + 2.09, 1.8, 0.03, 1300, 700, 0.6, 0.7); }
+  // l'attaquant
+  nappe(33, 43.6, [26, 38, 39], 0.26, 380); boum(33, 0.6); for (let a = 33.4; a < 43; a += 0.085 + r() * 0.13) souffle(a, 0.035, 0.09, 2600 + r() * 1800, 2000, 0.002, 3); for (let a = 34; a < 43; a += 0.5) osc(a, 0.3, hz(26), 0.22, "triangle", 0.005); souffle(40.4, 2.7, 0.24, 250, 5200, 2.5, 1.4); osc(42.2, 0.12, 1500, 0.13, "square"); osc(42.4, 0.12, 1500, 0.13, "square");
+  // extinction
+  nappe(43.4, 56.6, [26, 33, 38, 44], 0.3, 520); boum(44.2, 1); for (let k = 0; k < 60; k++) { const a = 44.2 + k / 6; osc(a, 0.16, 1700 - k * 20, 0.05, "square", 0.002, 200); if (k % 4 === 0) boum(a, 0.26); } for (let a = 45; a < 55; a += 1) { osc(a, 0.4, 622, 0.05, "sawtooth"); osc(a + 0.5, 0.4, 466, 0.05, "sawtooth"); } osc(44.4, 10.4, 190, 0.09, "sawtooth", 0.3, 32); boum(54.4, 1.1);
+  // le noir : souffle, alarme, cœur
+  for (let a = 57.4; a < 63.6; a += 1.55) { osc(a, 0.17, 988, 0.12); osc(a + 0.24, 0.17, 988, 0.12); } for (let a = 57.2; a < 67; a += 0.82) { osc(a, 0.24, 62, 0.62, "sine", 0.005, 38); osc(a + 0.2, 0.2, 54, 0.42, "sine", 0.005, 35); } for (let a = 57.3; a < 63.6; a += 1.75) souffle(a, 0.9, 0.07, 800, 1700, 0.35, 1);
+  // rembobinage
+  souffle(68, 3.4, 0.36, 5200, 260, 0.1, 2); for (let a = 68; a < 71.3; a += 0.055) osc(a, 0.05, 260 + r() * 2300, 0.045, "square", 0.002); osc(68, 3.4, 60, 0.3, "sawtooth", 2.8, 900); boum(71.5, 1.1);
+  // la passerelle : pulsation, accords ouverts
+  const P = 71.5; [[0, 7, [38, 50, 57, 64]], [7, 14, [34, 46, 57, 62]], [14, 21, [41, 48, 60, 64]], [21, 28, [36, 48, 59, 62]]].forEach(([a, b, n]) => nappe(P + a, P + b, n, 0.19, 900)); for (let k = 0; k < 104; k++) { const a = P + 1.5 + k * 0.25, n = [62, 69, 74, 69, 65, 69, 77, 69][k % 8] - (k > 48 && k < 76 ? 2 : 0); osc(a, 0.24, hz(n), 0.055, "triangle", 0.003); if (k % 4 === 0) osc(a, 0.24, 58, 0.45, "sine", 0.004, 36); }
+  [0.6, 1.3, 2].forEach((a, i) => { osc(P + a, 1.6, hz(62 + i * 5), 0.16); souffle(P + a, 0.7, 0.12, 700, 4200, 0.2, 2); }); for (const a of [7.2, 11.4]) { boum(P + a, 0.75); souffle(P + a, 0.7, 0.3, 6800, 900, 0.003, 1.2); osc(P + a, 0.5, 240, 0.16, "sawtooth", 0.004, 70); }
+  souffle(P + 13, 1.9, 0.26, 300, 3600, 1.6, 1.2); boum(P + 14.8, 0.95); for (let k = 0; k < 26; k++) osc(P + 14.8 + k * 0.05, 0.5, hz(86 + ((k * 5) % 12)), 0.035); for (const [a, n] of [[18.6, 74], [19.8, 81]]) { osc(P + a, 1.3, hz(n), 0.2); osc(P + a + 0.09, 1.3, hz(n + 7), 0.14); } osc(P + 23.6, 0.8, 330, 0.14, "sawtooth", 0.01, 180); boum(P + 23.6, 0.7);
+  // la même attaque, avec le bouclier
+  const B = 102.7; nappe(99.5, 106, [38, 45, 50, 57], 0.24, 700); nappe(106, 113, [34, 46, 53, 62, 65], 0.28, 1300); osc(99.6, 2.5, 110, 0.18, "sine", 1.8, 440); boum(102, 0.7); for (let k = 0; k < 75; k++) { const a = B + k / 7.5; osc(a, 0.7, hz([74, 77, 81, 86, 89][(k * 3) % 5]), 0.042); if (k % 3 === 0) souffle(a, 0.25, 0.07, 3200, 900, 0.003, 1.5); if (k % 4 === 0) osc(a, 0.28, 60, 0.42, "sine", 0.004, 36); }
+  // résolution : ré majeur
+  [[113, 119, [38, 50, 57, 66]], [119, 124.5, [43, 50, 59, 66]], [124.5, 130, [35, 47, 54, 62, 69]], [130, 135.5, [43, 50, 59, 66, 74]], [135.5, 141, [45, 52, 57, 64, 73]], [141, 149, [38, 50, 57, 62, 66, 74]]].forEach(([a, b, n], i) => nappe(a, b, n, 0.17 + i * 0.015, 850 + i * 200)); [[113.2, 78], [114.2, 74], [115.2, 81], [116.7, 78], [119, 79], [120, 74], [121, 83], [122.5, 81], [124.5, 78], [125.5, 74], [126.5, 81], [128, 86], [130, 83], [131, 79], [132, 86], [133.5, 85], [135.5, 81], [136.5, 76], [137.5, 85], [139, 88], [141, 86], [142, 81], [143, 78], [144.5, 90]].forEach(([a, n]) => piano(a, n, 0.17)); for (let a = 119; a < 141; a += 1) osc(a, 0.26, 58, 0.34, "sine", 0.004, 36); boum(130, 0.6); boum(141, 0.8);
+  bus.gain.setValueAtTime(0.85, base + Math.max(0, borne(146.5 - t0, 0, 999))); bus.gain.linearRampToValueAtTime(0.0001, base + Math.max(0.1, 150 - t0)); return C;
+}
