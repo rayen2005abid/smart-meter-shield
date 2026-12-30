@@ -1,17 +1,18 @@
 {
   "forges_bloques_pct": 100.0,
   "latence_ms": {
-    "mediane": 0.028,
-    "p95": 0.068
+    "mediane": 0.034,
+    "p95": 0.081
   },
   "gel_rafale_ms_max": 198,
   "detection_pct": {
-    "5 %": 50.8,
+    "5 %": 38.3,
     "10 %": 100.0,
     "20 %": 100.0,
     "30 %": 100.0
   },
   "detection_additive_10_pct": 100.0,
+  "detection_10_pct_avec_25_muets": 100.0,
   "detection_compteur_isole_30_pct": 100.0,
   "fausses_alertes_pct": 0.02,
   "lente": {
@@ -24,5 +25,5 @@
     "avant": 48,
     "apres": 20
   },
-  "protocole": "simulation isol\u00e9e, 15 jours hors calibrage, 1 000 compteurs"
+  "protocole": "simulation isol\u00e9e sur courbes r\u00e9elles de La\u00e2youne, 15 jours hors calibrage, 1 000 compteurs"
 }

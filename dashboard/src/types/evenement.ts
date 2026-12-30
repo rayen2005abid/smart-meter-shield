@@ -34,6 +34,7 @@ export type Raison =
   | "bilan_energie_anormal"
   | "score_z_eleve"
   | "derive_cusum"
+  | "compteurs_muets"
   | "limite_cumulee"
   | "concentrateur_fige"
   | "concentrateur_en_quarantaine"

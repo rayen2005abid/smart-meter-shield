@@ -33,6 +33,7 @@
         "bilan_energie_anormal",
         "score_z_eleve",
         "derive_cusum",
+        "compteurs_muets",
         "concentrateur_fige",
         "concentrateur_en_quarantaine",
         "changement_etat",

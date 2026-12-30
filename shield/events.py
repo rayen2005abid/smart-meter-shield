@@ -54,6 +54,7 @@ class Raison(str, Enum):
     BILAN_ENERGIE_ANORMAL = "bilan_energie_anormal"
     SCORE_Z_ELEVE = "score_z_eleve"
     DERIVE_CUSUM = "derive_cusum"
+    COMPTEURS_MUETS = "compteurs_muets"
     CONCENTRATEUR_FIGE = "concentrateur_fige"
     CONCENTRATEUR_EN_QUARANTAINE = "concentrateur_en_quarantaine"
     CHANGEMENT_ETAT = "changement_etat"
@@ -82,6 +83,7 @@ LIBELLES_RAISON: dict[Raison, str] = {
     Raison.BILAN_ENERGIE_ANORMAL: "Bilan d'énergie anormal au transformateur",
     Raison.SCORE_Z_ELEVE: "Mesure très éloignée du comportement habituel",
     Raison.DERIVE_CUSUM: "Dérive lente détectée",
+    Raison.COMPTEURS_MUETS: "Des compteurs ne transmettent plus leurs mesures",
     Raison.CONCENTRATEUR_FIGE: "Concentrateur aux mesures figées",
     Raison.CONCENTRATEUR_EN_QUARANTAINE: "Concentrateur placé en quarantaine",
     Raison.CHANGEMENT_ETAT: "Changement d'état de la réponse",

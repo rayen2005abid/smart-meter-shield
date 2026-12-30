@@ -58,10 +58,10 @@ Une passerelle de défense pour le réseau électrique intelligent tunisien : el
 ["<b>2 · Que demande-t-il ?</b><br>Répondre","Rafale, attaque lente ou répartie, site critique","Fenêtre glissante de 10 s, seuil λ + 3√λ par opérateur et zone (λ calibré puis figé) ; au plus 20 coupures en 10 s sur tout le réseau ; au plus 40 compteurs coupés sans quorum","Gel ; quorum signé 2 sur 3 ; obligatoire pour hôpital et pompage"],
 ["<b>3 · La physique ?</b><br>Détecter","Mesures falsifiées, concentrateur figé","Bilan d'énergie au transformateur ; score z robuste par compteur, heure et type de jour ; détection des valeurs figées","Alerte, confinement, quarantaine"]])}
 <div class="duo"><div><h3>Formules</h3><p>tag = HMAC<sub>K</sub>(id ‖ cmd ‖ nonce ‖ t)<br>Gel si N &gt; λ + 3√λ<br>z = (x − méd) / (1,4826 · MAD)<br>r(t) = P<sub>transfo</sub>(t) − (1 + pertes) · ΣP<sub>i</sub>(t)<br>h<sub>n</sub> = SHA256(h<sub>n−1</sub> ‖ e<sub>n</sub>)</p></div>
-<div><h3>Réponse et traçabilité</h3><p>Automate à quatre états : Normal, Surveillance, Alerte, Confinement. Journal chaîné par hachage : toute altération est détectée. Rapport d'incident pré-rempli pour l'ANCS. En mode dégradé, les ordres de coupure ne sont pas transmis. Les approbations sont signées : un nom seul ne suffit pas.</p></div></div>
+<div><h3>Réponse et traçabilité</h3><p>Automate à quatre états : Normal, Surveillance, Alerte, Confinement. Journal chaîné par hachage et scellé par HMAC : modification, insertion et suppression, même des dernières lignes, sont détectées ; un reçu signé peut être conservé ailleurs. Rapport d'incident pré-rempli pour l'ANCS. En mode dégradé, les ordres de coupure ne sont pas transmis. Les approbations sont signées : un nom seul ne suffit pas.</p></div></div>
 
 <h2>3. Ce qui a été réalisé</h2>
-<p>Démonstrateur complet en Python (FastAPI) avec tableau de bord web, exécutable sur un ordinateur portable, sans GPU, cloud ni apprentissage automatique. 120 tests automatiques réussis.</p>
+<p>Démonstrateur complet en Python (FastAPI) avec tableau de bord web, exécutable sur un ordinateur portable, sans GPU, cloud ni apprentissage automatique. 139 tests automatiques réussis. La forme de la consommation des quatre zones vient de <b>mesures réelles à Laâyoune (Maroc)</b> [15] ; le réseau, les foyers et les attaques sont simulés.</p>
 <figure><img src="img/reseau.png"><figcaption>Figure 1 : réseau simulé en direct (quatre zones pilotes, hôpital, station de pompage) et lanceur d'attaques.</figcaption></figure>
 <figure><img src="img/attaque.png"><figcaption>Figure 2 : une attaque en détail : ordre envoyé, octets signés, contrôle qui bloque et code de raison.</figcaption></figure>
 {table(["Scénario joué (simulé)","Niveau","Résultat"], [["S1 · Mauvaise clé","1","Rejet, aucun compteur touché"],["S2 · Rejeu d'un ordre légitime","1","Rejet : nonce déjà vu"],["S3 · Rafale de 300 coupures en 10 s","2","Gel en moins de 2 s, confinement"],["S4 · Coupure d'un hôpital ou d'une station de pompage","2","Quorum et délai de rétractation"],["S5 · Biais de ± 30 % sur un quartier","3","Détecté par le bilan d'énergie"],["S6 · Concentrateur figé","3","Quarantaine"]])}
@@ -70,7 +70,8 @@ Une passerelle de défense pour le réseau électrique intelligent tunisien : el
 {table(["Indicateur","Objectif","Mesuré","Protocole"], [
 ["Ordres invalides bloqués","100 %",f"<b>{fr(R['forges_bloques_pct'])} %</b>","1 000 ordres : mauvaise clé, rejeu, périmé"],
 ["Gel d'une rafale","&lt; 2 s",f"<b>{R['gel_rafale_ms_max']} ms</b> au pire","S3, 50 répétitions, temps simulé"],
-["Falsification d'un quartier ≥ 10 %","≥ 90 %",f"<b>{fr(R['detection_pct']['10 %'])} %</b> (multiplicatif) ; <b>{fr(R['detection_additive_10_pct'])} %</b> (additif)","15 jours hors calibrage, 4 zones"],
+["Falsification d'un quartier ≥ 10 %","≥ 90 %",f"<b>{fr(R['detection_pct']['10 %'])} %</b> (multiplicatif) ; <b>{fr(R['detection_additive_10_pct'])} %</b> (additif)","Courbes réelles, 15 jours hors calibrage, 4 zones"],
+["Même fraude, 10 % des compteurs muets","≥ 90 %",f"<b>{fr(R['detection_10_pct_avec_25_muets'])} %</b>","25 compteurs muets sur 250, biais de ± 10 %"],
 ["Fausses alertes","&lt; 5 %",f"<b>{fr(R['fausses_alertes_pct'])} %</b> des compteurs-jours","15 jours sans attaque"],
 ["Latence ajoutée (95<sup>e</sup> centile)","&lt; 50 ms",f"<b>{fr(R['latence_ms']['p95'])} ms</b>","10 000 ordres, calcul seul, hors réseau"]])}
 <p>Compléments : un biais de 5 % sur un quartier n'est détecté que dans <b>{fr(R['detection_pct']['5 %'])} %</b> des cas ; un compteur isolé falsifié de −30 % est repéré dans {fr(R['detection_compteur_isole_30_pct'])} % de 200 essais.</p>
@@ -85,8 +86,9 @@ Une passerelle de défense pour le réseau électrique intelligent tunisien : el
 <p>À titre de repère, le programme Smart Grid de la STEG est soutenu par un financement de l'AFD d'environ 120 millions d'euros [10][14] : la passerelle s'ajoute au système de gestion sans remplacer d'équipement.</p>
 <h3>Limites assumées</h3>
 <ul><li>L'architecture et les protocoles réels de la STEG ne sont pas publics : l'adaptateur reste à développer.</li>
-<li>Données synthétiques : les seuils et les taux de détection devront être recalibrés et remesurés sur des données réelles.</li>
+<li>La source marocaine mesure des zones, pas des foyers : la répartition entre foyers, leur bruit et les pertes restent simulés. Les seuils devront être recalibrés sur des données de la STEG.</li>
 <li>Avant tout quorum, un attaquant disposant d'un compte valide peut encore couper jusqu'à 40 compteurs. Une coupure légitime plus large demande aussi une approbation.</li>
+<li>Si l'attaquant remplace le journal et son sceau par d'anciennes copies, seul un reçu conservé ailleurs le révèle.</li>
 <li>Le bilan d'énergie suppose de connaître quels compteurs dépendent de quel transformateur.</li>
 <li>La détection des dérives lentes des mesures (CUSUM) est écrite mais non activée.</li>
 <li>La passerelle complète la sécurité propre des compteurs (chiffrement, mises à jour signées) sans la remplacer.</li></ul>
@@ -108,11 +110,12 @@ Une passerelle de défense pour le réseau électrique intelligent tunisien : el
 [11] https://businessnews.com.tn/2026/04/01/smart-grid-la-steg-deploie-des-compteurs-intelligents-pour-plus-defficacite-de-transparence-et-des-factures-reelles/1394594/<br>
 [12] https://businessnews.com.tn/2026/07/20/jusqua-mille-coupures-delectricite-par-jour-affectant-les-stations-de-pompage/1410892/<br>
 [13] https://fr.allafrica.com/stories/202604250110.html<br>
-[14] https://www.afd.fr/fr/actualites/communique-de-presse/compteurs-electriques-intelligents-tunisie
+[14] https://www.afd.fr/fr/actualites/communique-de-presse/compteurs-electriques-intelligents-tunisie<br>
+[15] M. Bensalah, A. Hair, High-Resolution Load Dataset from Smart Meters Across Various Cities in Morocco, UCI, 2025, CC BY 4.0 : https://doi.org/10.24432/C5FC8R
 </div></body></html>"""
 
 # Numérotation continue des sources (la source 9 n'est plus citée).
-for a, b in ((10, 9), (11, 10), (12, 11), (13, 12), (14, 13)):
+for a, b in ((10, 9), (11, 10), (12, 11), (13, 12), (14, 13), (15, 14)):
     html = html.replace(f"[{a}]", f"[{b}]")
 (ICI / "rapport_final.html").write_text(html, encoding="utf-8")
 sortie = ICI.parent.parent / "Smart_Meter_Shield_Final.pdf"

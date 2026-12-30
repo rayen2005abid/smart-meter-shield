@@ -120,6 +120,25 @@ def test_charge_jour_vs_nuit_et_weekend():
     assert samedi_midi != lundi_midi
 
 
+def test_profils_reels_de_laayoune():
+    from sim.load import profils_laayoune
+    p = profils_laayoune()
+    assert p.shape == (52 * 7 * 96, 4)
+    assert np.isfinite(p).all() and (p > 0).all()
+    assert np.allclose(p.mean(axis=0), 1.0, atol=1e-3)
+    topo = generer_topologie(CFG)
+    ch = generer_charge(topo, CFG, 96 * 14)
+    for k, zone in enumerate(topo.zones):  # la somme des foyers suit la mesure réelle de la zone
+        idx = [topo.indice(c.id) for c in topo.compteurs_de_zone(zone)]
+        assert np.corrcoef(ch[idx].sum(axis=0), p[: 96 * 14, k])[0, 1] > 0.95
+
+
+def test_profil_synthetique_toujours_disponible():
+    topo = generer_topologie(CFG)
+    syn = generer_charge(topo, ConfigSimulation(profil="synthetique"), 96)
+    assert syn.tobytes() != generer_charge(topo, CFG, 96).tobytes()
+
+
 def test_charge_30_jours_rapide():
     import time
     topo = generer_topologie(CFG)
@@ -226,3 +245,75 @@ def test_journal_fichier_altere_refuse(tmp_path):
     p.write_text(p.read_text(encoding="utf-8").replace('"e1"', '"zz"'), encoding="utf-8")
     with pytest.raises(ValueError):
         Journal(p)
+
+
+def _journal(p, n=6):
+    j = Journal(p)
+    for i in range(n):
+        j.ajouter(_evt(i))
+    j.fermer()  # rouvert à la prochaine écriture
+    return j
+
+
+def test_journal_raccourci_detecte_en_marche_et_au_redemarrage(tmp_path):
+    p = tmp_path / "j.jsonl"
+    j = _journal(p)
+    p.write_text("".join(l + "\n" for l in j.lignes_brutes()[:-2]), encoding="utf-8", newline="\n")
+    v = j.verifier()
+    assert not v.valide and "2 ligne(s)" in v.message
+    with pytest.raises(ValueError, match="raccourci"):
+        Journal(p)
+    j.fermer()
+    p.unlink()  # suppression complète
+    assert not j.verifier().valide
+    with pytest.raises(ValueError, match="raccourci"):
+        Journal(p)
+
+
+def test_journal_reecrit_ou_sceau_touche_detecte(tmp_path):
+    p, autre = tmp_path / "j.jsonl", tmp_path / "autre.jsonl"
+    _journal(p)
+    sceau = tmp_path / "j.jsonl.sceau"
+    original = p.read_text(encoding="utf-8")
+    faux = Journal(autre)  # chaîne entièrement recalculée par un attaquant
+    for i in range(6):
+        faux.ajouter(_evt(i + 100))
+    p.write_text(autre.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+    with pytest.raises(ValueError, match="réécrit"):
+        Journal(p)
+    p.write_text(original, encoding="utf-8", newline="\n")
+    sceau.write_text(sceau.read_text().replace('"nb_lignes": 6', '"nb_lignes": 4'))
+    with pytest.raises(ValueError, match="Sceau invalide"):
+        Journal(p)
+    sceau.unlink()
+    with pytest.raises(ValueError, match="absent"):
+        Journal(p)
+
+
+def test_recu_externe_revele_le_retour_a_une_ancienne_copie(tmp_path):
+    p, sceau = tmp_path / "j.jsonl", tmp_path / "j.jsonl.sceau"
+    j = _journal(p, 3)
+    ancien = p.read_bytes(), sceau.read_bytes()
+    j.ajouter(_evt(3))
+    recu = j.recu()
+    j.fermer()
+    assert j.verifier(recu).valide
+    p.write_bytes(ancien[0]); sceau.write_bytes(ancien[1])
+    j2 = Journal(p)
+    assert j2.verifier().valide  # indétectable sans preuve extérieure
+    assert not j2.verifier(recu).valide
+    assert not j2.verifier({**recu, "nb_lignes": 3}).valide
+
+
+def test_journal_arret_brutal_et_ancien_format_acceptes(tmp_path):
+    p, sceau = tmp_path / "j.jsonl", tmp_path / "j.jsonl.sceau"
+    j = _journal(p, 3)
+    avant = sceau.read_bytes()
+    j.ajouter(_evt(3))
+    j.fermer()
+    sceau.write_bytes(avant)  # arrêt entre l'écriture de la ligne et celle du sceau
+    j2 = Journal(p)
+    assert j2.verifier().valide
+    j2.fermer()
+    sceau.unlink(); (tmp_path / "j.jsonl.cle").unlink()  # journal d'avant les sceaux
+    assert Journal(p).verifier().valide and sceau.exists()

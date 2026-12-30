@@ -104,7 +104,7 @@ function Niveau3() {
     <Carte titre="📈 Niveau 3 en continu : bilan d'énergie par transformateur">
       <p className="mb-3 text-sm text-doux">Écart entre le transformateur et la somme de ses compteurs. Proche de zéro : tout va bien. Seuil d'alerte : 5 %.</p>
       <div className="mb-3 flex flex-wrap gap-2">
-        {[["aucune", "Fonctionnement normal"], ["biais", "Falsifier un quartier (−30 %)"], ["fige", "Figer un concentrateur"]].map(([id, nom]) => (
+        {[["aucune", "Fonctionnement normal"], ["biais", "Falsifier un quartier (−30 %)"], ["muet", "Falsifier et faire taire 10 compteurs"], ["fige", "Figer un concentrateur"]].map(([id, nom]) => (
           <button key={id} type="button" onClick={() => api.injecter(id).then(setS)} aria-pressed={(s?.injection ?? "aucune") === id}
             className={`rounded-full px-4 py-1.5 text-sm font-bold ${(s?.injection ?? "aucune") === id ? "bg-bleu text-white" : "bg-bleu-doux text-bleu"}`}>{nom}</button>
         ))}
@@ -209,7 +209,8 @@ export function VueGains() {
             <li><b>Problème tunisien :</b> le déploiement du Smart Grid de la STEG (environ 5 millions d'abonnés visés d'ici 2035) ; la SONEDE dépend de l'électricité pour ses pompes.</li>
             <li><b>Cyberdéfense :</b> protéger (signatures), détecter (rythme et physique), répondre (gel, quorum, quarantaine, rapport ANCS).</li>
             <li><b>Faisable :</b> Python sur un portable, sans GPU ni cloud ni modification des compteurs.</li>
-            <li><b>Éthique :</b> environnement isolé, données synthétiques, aucun système réel.</li>
+            <li><b>Données :</b> forme de la consommation mesurée dans quatre zones de Laâyoune, au Maroc (Bensalah et Hair, UCI, 2025, CC BY 4.0). Répartition entre foyers, topologie, ordres et attaques simulés.</li>
+            <li><b>Éthique :</b> environnement isolé, aucun système réel.</li>
           </ul>
         </Carte>
         <Carte titre="🗺️ Déploiement envisagé">

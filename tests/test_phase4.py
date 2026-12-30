@@ -237,3 +237,50 @@ def test_mode_degrade_n_est_jamais_contourne_par_confinement():
     s.automate.signaler(0.9, s.horloge.maintenant(), "test")
     e = s.passerelle.traiter_ordre(s.centre.emettre("cpt-0003", Commande.COUPURE))
     assert e.raison == Raison.MODE_DEGRADE
+
+
+# --- compteurs muets -------------------------------------------------------------------
+@pytest.mark.parametrize("nb_muets", [1, 10, 25])
+@pytest.mark.parametrize("facteur", [0.7, 0.9, 1.1])
+def test_compteurs_muets_ne_masquent_pas_une_fraude(monde, nb_muets, facteur):
+    topo, ch, _, _ = monde
+    rep = ch.copy()
+    idx = [topo.indice(c.id) for c in topo.compteurs_de_zone("zone-1")]
+    rep[idx] *= facteur
+    rep[idx[:nb_muets]] = np.nan
+    r = analyser(monde, rep)
+    assert [a.transformateur for a in r.transformateurs] == ["tr-1"]
+    assert [(a.transformateur, len(a.compteurs)) for a in r.silences] == [("tr-1", nb_muets)]
+
+
+def test_silence_signale_sans_accuser_de_fraude(monde):
+    topo, ch, _, _ = monde
+    assert not analyser(monde, ch).silences
+    rep = ch.copy()
+    rep[topo.indice(topo.compteurs_de_zone("zone-0")[3].id)] = np.nan
+    r = analyser(monde, rep)
+    assert not r.transformateurs and len(r.silences) == 1 and r.score_global < 0.3
+    rep[[topo.indice(c.id) for c in topo.compteurs_de_zone("zone-0")]] = np.nan  # zone entière muette
+    r = analyser(monde, rep)
+    assert not r.transformateurs and 0.6 <= r.score_global < 0.85
+
+
+def test_compteur_muet_ne_masque_pas_un_concentrateur_fige(monde):
+    topo, ch, _, _ = monde
+    rep = ch[:, 40 * IPJ:41 * IPJ].copy()
+    idx = [topo.indice(c.id) for c in topo.compteurs_de_concentrateur("dcu-0-0")]
+    rep[idx, -12:] = rep[idx, -12][:, None]
+    rep[idx[0]] = np.nan
+    assert [a.concentrateur for a in stat.concentrateurs_figes(topo, rep, ST)] == ["dcu-0-0"]
+
+
+def test_silence_journalise_par_l_automate(monde):
+    topo, ch, _, _ = monde
+    rep = ch.copy()
+    rep[topo.indice(topo.compteurs[3].id)] = np.nan
+    s = construire_systeme(cle_maitre=bytes(range(32)))
+    r = analyser(monde, rep)
+    r.compteurs.clear()  # le jour 40 contient une fausse alerte de score z, sans rapport
+    evts = s.automate.appliquer_stat(r)
+    assert [e.raison for e in evts] == [Raison.COMPTEURS_MUETS]
+    assert s.automate.etat.etat == Etat.NORMAL

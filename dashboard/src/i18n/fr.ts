@@ -4,7 +4,7 @@ export const fr = {
   entete: {
     defi: "Critical Infrastructure Defense Challenge 2027 · SUP'COM",
     isole: "Environnement isolé",
-    synthetique: "Données synthétiques, aucun réseau réel n'est touché.",
+    synthetique: "Courbes de consommation réelles (Laâyoune, Maroc). Réseau, foyers et attaques simulés.",
     zones: "Quatre zones pilotes inspirées du déploiement de la STEG.",
   },
   appNom: "Smart Meter Shield",
@@ -96,6 +96,10 @@ export const fr = {
     entrees: "entrées",
     empreinte: "Dernière empreinte",
     rapport: "Rapport pour l'ANCS",
+    recu: "Télécharger un reçu",
+    recuAide: "Preuve signée à conserver ailleurs : elle révèle un journal raccourci ou réécrit",
+    controlerRecu: "Contrôler un reçu",
+    recuIllisible: "Reçu illisible",
     rapportAide: "Ouvre le rapport d'incident pré-rempli",
   },
   metriques: {

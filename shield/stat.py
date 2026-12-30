@@ -4,8 +4,9 @@ Trois signaux complémentaires, tous explicables et calibrés sur des données S
 puis FIGÉS (`ReferenceStat.figee`) :
 
 1. Bilan d'énergie (physique) : mesure du transformateur comparée à la somme des compteurs
-   en aval, en tenant compte des pertes techniques attendues et du bruit. Les données
-   manquantes (NaN) sont ignorées : une donnée absente n'est pas une fraude.
+   en aval, en tenant compte des pertes techniques attendues et du bruit. Un compteur muet
+   (NaN) est estimé par son poids habituel dans sa zone : se taire ne masque pas une fraude.
+   Les compteurs muets sont aussi signalés, sans être accusés de fraude.
 2. Score z robuste par compteur, par créneau horaire et par type de jour
    `z = (x - médiane) / (1,4826 × MAD)`, calculé sur le rapport au compteur médian de la zone
    (ce qui annule les variations communes : heure, saison). Détecte une falsification qui ne
@@ -17,6 +18,7 @@ CUSUM (`cusum_pas`) est fourni pour les dérives lentes ; il est désactivé par
 """
 from __future__ import annotations
 
+import warnings
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -39,6 +41,7 @@ class ReferenceStat:
     sigma: np.ndarray  # (n_compteurs, nb_creneaux)
     intervalles_par_jour: int
     figee: bool = True
+    poids: np.ndarray | None = None  # rapport habituel de chaque compteur au médian de sa zone
 
 
 @dataclass(frozen=True)
@@ -71,11 +74,27 @@ class AlerteConcentrateur:
     score: float = 1.0
 
 
+@dataclass(frozen=True)
+class AlerteSilence:
+    """Compteurs d'un même transformateur qui ne transmettent plus (panne ou dissimulation)."""
+
+    transformateur: str
+    compteurs: tuple[str, ...]
+    part: float  # part des compteurs du transformateur
+    raison: Raison = Raison.COMPTEURS_MUETS
+
+    @property
+    def score(self) -> float:
+        # Un compteur muet est signalé sans changer l'état ; jamais de confinement à lui seul.
+        return float(min(0.8, 0.2 + 3.0 * self.part))
+
+
 @dataclass
 class ResultatStat:
     transformateurs: list[AlerteTransformateur] = field(default_factory=list)
     compteurs: list[AlerteCompteur] = field(default_factory=list)
     concentrateurs: list[AlerteConcentrateur] = field(default_factory=list)
+    silences: list[AlerteSilence] = field(default_factory=list)
 
     @property
     def score_global(self) -> float:
@@ -83,6 +102,7 @@ class ResultatStat:
             [a.score for a in self.transformateurs]
             + [a.score for a in self.compteurs]
             + [a.score for a in self.concentrateurs]
+            + [a.score for a in self.silences]
         )
         return max(scores, default=0.0)
 
@@ -100,10 +120,21 @@ class ResultatStat:
             lignes.append({"cible": a.compteur_id, "type": "compteur",
                            "raison": a.raison.value, "score": round(a.score, 3),
                            "z_moyen": round(a.z_moyen, 3)})
+        for a in self.silences:
+            lignes.append({"cible": a.transformateur, "type": "silence",
+                           "raison": a.raison.value, "score": round(a.score, 3),
+                           "compteurs": list(a.compteurs[:5]), "nb_compteurs": len(a.compteurs)})
         return sorted(lignes, key=lambda l: -l["score"])
 
 
 # ---------------------------------------------------------------------------------------
+def _mediane(x: np.ndarray, axis: int) -> np.ndarray:
+    """Médiane qui ignore les données manquantes (NaN si tout manque, sans avertissement)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", category=RuntimeWarning)
+        return np.nanmedian(x, axis=axis)
+
+
 def _creneaux(nb: int, debut_intervalle: int, ipj: int) -> np.ndarray:
     k = np.arange(nb) + debut_intervalle
     weekend = ((k // ipj) % 7) >= 5
@@ -115,10 +146,42 @@ def _ratios(topo: Topologie, lectures: np.ndarray) -> np.ndarray:
     ratios = np.empty_like(lectures, dtype=np.float64)
     for zone in topo.zones:
         idx = [topo.indice(c.id) for c in topo.compteurs_de_zone(zone)]
-        med = np.nanmedian(lectures[idx], axis=0)
+        med = _mediane(lectures[idx], 0)
         med = np.where(med > 1e-9, med, np.nan)
         ratios[idx] = lectures[idx] / med
     return ratios
+
+
+def completer(
+    topo: Topologie, lectures: np.ndarray, poids: np.ndarray | None = None
+) -> tuple[np.ndarray, np.ndarray]:
+    """Estime les mesures absentes : poids habituel du compteur × compteur médian de la zone.
+
+    Renvoie (lectures complétées, poids utilisés). Sans référence, le poids vient de la fenêtre.
+    """
+    if poids is None:
+        poids = _mediane(_ratios(topo, lectures), 1)
+    complet = lectures.copy()
+    for zone in topo.zones:
+        idx = np.array([topo.indice(c.id) for c in topo.compteurs_de_zone(zone)])
+        estime = poids[idx][:, None] * _mediane(lectures[idx], 0)[None, :]
+        complet[idx] = np.where(np.isnan(lectures[idx]), estime, lectures[idx])
+    return complet, poids
+
+
+def compteurs_muets(topo: Topologie, lectures: np.ndarray, cfg_stat: ConfigStat) -> list[AlerteSilence]:
+    """Compteurs absents sur la moitié de la fenêtre, ou sur tous les derniers intervalles."""
+    absent = np.isnan(lectures)
+    k = min(cfg_stat.nb_intervalles_silence, lectures.shape[1])
+    muet = (absent.mean(axis=1) >= 0.5) | absent[:, -k:].all(axis=1)
+    alertes: list[AlerteSilence] = []
+    if muet.any():
+        for tr in topo.transformateurs:
+            cs = topo.compteurs_de_transformateur(tr)
+            ids = tuple(c.id for c in cs if muet[topo.indice(c.id)])
+            if ids:
+                alertes.append(AlerteSilence(tr, ids, len(ids) / len(cs)))
+    return alertes
 
 
 def residu_relatif(
@@ -126,12 +189,26 @@ def residu_relatif(
     lectures: np.ndarray,
     mesures_tr: dict[str, np.ndarray],
     cfg_sim: ConfigSimulation,
+    poids: np.ndarray | None = None,
+    part_estimee_max: float = 0.3,
 ) -> dict[str, np.ndarray]:
-    """Résidu relatif du bilan d'énergie par transformateur (NaN si donnée manquante)."""
+    """Résidu relatif du bilan d'énergie par transformateur.
+
+    Les compteurs muets sont estimés. NaN si le transformateur ne mesure pas, ou si la part
+    estimée dépasse `part_estimee_max` : trop peu de mesures pour conclure.
+    """
     res: dict[str, np.ndarray] = {}
+    absent = np.isnan(lectures)
+    incomplet = bool(absent.any())
+    if incomplet:
+        lectures, poids = completer(topo, lectures, poids)
     for tr in topo.transformateurs:
         idx = [topo.indice(c.id) for c in topo.compteurs_de_transformateur(tr)]
-        somme = lectures[idx].sum(axis=0)  # NaN propagé si un compteur manque
+        somme = lectures[idx].sum(axis=0)
+        if incomplet:
+            estime = np.where(absent[idx], lectures[idx], 0.0).sum(axis=0)
+            with np.errstate(divide="ignore", invalid="ignore"):
+                somme = np.where(estime / somme <= part_estimee_max, somme, np.nan)
         attendu = somme * (1.0 + cfg_sim.pertes_techniques_rel)
         with np.errstate(divide="ignore", invalid="ignore"):
             res[tr] = (mesures_tr[tr] - attendu) / attendu
@@ -173,7 +250,7 @@ def calibrer_reference(
         mediane[:, s] = m
         sigma[:, s] = mad
     sigma = np.maximum(sigma, PLANCHER_REL_SIGMA * np.abs(mediane) + 1e-9)
-    return ReferenceStat(mu, sig, mediane, sigma, ipj, True)
+    return ReferenceStat(mu, sig, mediane, sigma, ipj, True, med_glob)
 
 
 def scores_z(
@@ -202,7 +279,9 @@ def concentrateurs_figes(
         fige = False
         if lectures.shape[1] > k:
             fin = lectures[idx, -(k + 1):]
-            fige = bool(np.all(np.diff(fin, axis=1) == 0.0))
+            ecarts = np.diff(fin, axis=1)
+            connus = ~np.isnan(ecarts)  # un compteur muet ne doit pas masquer un gel
+            fige = bool(connus.mean() >= 0.5 and np.all(ecarts[connus] == 0.0))
         incoherent = False
         if horodatages and conc in horodatages:
             incoherent = bool(np.any(np.diff(horodatages[conc]) <= 0))
@@ -229,9 +308,10 @@ def analyser(
     # 1. Concentrateurs figés (traités à part, et exclus des autres signaux).
     res.concentrateurs = concentrateurs_figes(topo, lectures, cfg_stat, horodatages)
     figes = {a.concentrateur for a in res.concentrateurs}
+    res.silences = compteurs_muets(topo, lectures, cfg_stat)
 
     # 2. Bilan d'énergie par transformateur.
-    residus = residu_relatif(topo, lectures, mesures_tr, cfg_sim)
+    residus = residu_relatif(topo, lectures, mesures_tr, cfg_sim, ref.poids, cfg_stat.part_estimee_max)
     for tr, r in residus.items():
         ecart = r - ref.mu_residu[tr]
         valide = ~np.isnan(ecart)
@@ -248,12 +328,14 @@ def analyser(
     # 3. Score z robuste par compteur (moyenne sur la fenêtre, sans les concentrateurs figés).
     if lectures.shape[1] >= 8:
         z = scores_z(ref, topo, lectures, debut_intervalle)
-        z_moy = np.nanmean(z, axis=1)
+        with warnings.catch_warnings():  # compteur entièrement muet : NaN, donc pas d'accusation
+            warnings.simplefilter("ignore", category=RuntimeWarning)
+            z_moy = np.nanmean(z, axis=1)
         # Recentrage par zone : la majorité non touchée définit la normale, ce qui évite que
         # des compteurs falsifiés déplacent la médiane de zone et fassent accuser les autres.
         for zone in topo.zones:
             idx_z = [topo.indice(c.id) for c in topo.compteurs_de_zone(zone)]
-            z_moy[idx_z] -= np.nanmedian(z_moy[idx_z])
+            z_moy[idx_z] -= _mediane(z_moy[idx_z], 0)
         for c in topo.compteurs:
             i = topo.indice(c.id)
             if c.concentrateur in figes:

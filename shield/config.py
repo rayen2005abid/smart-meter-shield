@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 import os
 from pathlib import Path
-from typing import Mapping
+from typing import Literal, Mapping
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -23,6 +23,8 @@ class ConfigSimulation(_Base):
     nb_zones: int = Field(4, ge=1)
     concentrateurs_par_zone: int = Field(3, ge=1)
     pas_ms: int = Field(900_000, gt=0)  # 15 minutes simulées
+    # Forme de la consommation : mesures réelles de Laâyoune (Maroc) ou formules.
+    profil: Literal["laayoune", "synthetique"] = "laayoune"
     pertes_techniques_rel: float = Field(0.04, ge=0, lt=0.5)
     bruit_transformateur_rel: float = Field(0.01, ge=0, lt=0.5)
     nb_hopitaux: int = Field(1, ge=0)
@@ -64,6 +66,9 @@ class ConfigStat(_Base):
     cusum_k: float = Field(0.5, ge=0)
     cusum_h: float = Field(5.0, gt=0)
     nb_intervalles_gel: int = Field(4, ge=2)
+    # Compteurs muets : estimés dans le bilan jusqu'à cette part de la consommation du transformateur.
+    part_estimee_max: float = Field(0.3, gt=0, lt=1)
+    nb_intervalles_silence: int = Field(4, ge=2)
 
 
 class ConfigAutomate(_Base):
@@ -118,6 +123,8 @@ def charger_configuration(
             sim["graine"] = int(env["SMS_GRAINE"])
         if "SMS_NB_COMPTEURS" in env:
             sim["nb_compteurs"] = int(env["SMS_NB_COMPTEURS"])
+        if env.get("SMS_PROFIL"):
+            sim["profil"] = env["SMS_PROFIL"]
     except ValueError as exc:
         raise ConfigurationInvalide(
             "Configuration invalide : SMS_GRAINE et SMS_NB_COMPTEURS doivent être des entiers"

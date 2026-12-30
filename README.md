@@ -3,7 +3,7 @@
 Passerelle de défense pour le réseau électrique intelligent tunisien. Elle se place entre le
 centre de contrôle et les concentrateurs, authentifie chaque ordre, bloque les rafales de
 coupures et détecte la falsification des mesures. **Démonstrateur entièrement simulé** :
-données synthétiques, aucun test sur un système réel, aucun service externe.
+courbes de consommation réelles (Laâyoune, Maroc) mais réseau, foyers et attaques simulés, aucun test sur un système réel, aucun service externe.
 
 Candidature au Critical Infrastructure Defense Challenge 2027 (SUP'COM).
 
@@ -75,9 +75,23 @@ Voir `.env.example`. Aucun secret dans le dépôt.
 
 - `SMS_CLE_MAITRE` : clé maître (hex). Absente : clé aléatoire à chaque lancement.
 - `SMS_GRAINE`, `SMS_NB_COMPTEURS` : paramètres de la simulation.
+- `SMS_PROFIL` : `laayoune` (mesures réelles, défaut) ou `synthetique` (formules).
 - `SMS_CHEMIN_JOURNAL` : journal d'audit chaîné (défaut `data/journal.jsonl`).
+- `SMS_CLE_JOURNAL` : clé des sceaux du journal (défaut : fichier `data/journal.jsonl.cle`, démonstration).
 - `SMS_PORT` : port de l'API (défaut 8000).
 - `SMS_MODE_DEMO=1` : autorise le mode « sans protection » de la démonstration comparative. **Désactivé par défaut.**
+
+## Données de consommation
+
+La forme de la consommation des quatre zones vient de mesures réelles à Laâyoune (Bensalah et Hair,
+UCI, 2025, DOI 10.24432/C5FC8R, CC BY 4.0). La source mesure des zones, pas des foyers : la répartition
+entre foyers reste simulée. Détails : `sim/donnees/SOURCE.md`.
+
+## Journal scellé
+
+Chaque ligne contient l'empreinte de la précédente, et un sceau HMAC fixe la longueur du journal : supprimer
+les dernières lignes est détecté. Si un attaquant remplace le journal **et** son sceau par d'anciennes copies,
+seul un reçu conservé ailleurs le révèle (`GET /api/journal/recu`, puis `POST /api/journal/verifier-recu`).
 
 ## Limites assumées
 

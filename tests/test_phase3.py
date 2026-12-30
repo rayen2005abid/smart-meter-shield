@@ -241,3 +241,10 @@ def test_approbation_mal_signee_refusee(client):
     d = client.get("/api/approbations").json()[0]["id"]
     r = client.post(f"/api/approbations/{d}/approuver", json={"approbateur": "approbateur-1", "signature": "0" * 64})
     assert r.status_code == 403
+
+
+def test_recu_du_journal(client):
+    recu = client.get("/api/journal/recu").json()
+    assert client.post("/api/journal/verifier-recu", json=recu).json()["valide"] is True
+    faux = {**recu, "sceau": "0" * 64}
+    assert client.post("/api/journal/verifier-recu", json=faux).json()["valide"] is False

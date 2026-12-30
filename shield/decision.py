@@ -158,6 +158,15 @@ class AutomateReponse:
                     type_=TypeEvenement.ALERTE,
                 )
             )
+        for a in resultat.silences:
+            evts.append(
+                self.passerelle.emettre_evenement(
+                    None, 3, Decision.GELE, Raison.COMPTEURS_MUETS,
+                    {"nb_compteurs": len(a.compteurs), "premiers": list(a.compteurs[:5])},
+                    acteur="detection_statistique", zone="global", cible=a.transformateur,
+                    type_=TypeEvenement.ALERTE,
+                )
+            )
         if resultat.compteurs:
             evts.append(
                 self.passerelle.emettre_evenement(

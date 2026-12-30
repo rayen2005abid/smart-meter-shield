@@ -12,7 +12,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from pydantic import BaseModel, Field
@@ -36,12 +36,23 @@ class CorpsApprobation(BaseModel):
     signature: str = Field(min_length=64, max_length=64)
 
 
+class CorpsRecu(BaseModel):
+    nb_lignes: int = Field(ge=0)
+    hash: str = Field(pattern="^[0-9a-f]{64}$")
+    sceau: str = Field(pattern="^[0-9a-f]{64}$")
+
+
 class CorpsTemps(BaseModel):
     ms: int = Field(ge=0, le=86_400_000)
 
 
 class CorpsMode(BaseModel):
     actif: bool
+
+
+def _verdict(v) -> dict:
+    return {"valide": v.valide, "nb_lignes": v.nb_lignes,
+            "premiere_ligne_corrompue": v.premiere_ligne_corrompue, "message": v.message}
 
 
 def create_app(
@@ -64,6 +75,7 @@ def create_app(
         yield
         if suivi:
             suivi.cancel()
+        ctx.journal.fermer()
         if tache:
             tache.cancel()
 
@@ -145,9 +157,17 @@ def create_app(
 
     @app.get("/api/journal/verifier")
     async def verifier_journal():
-        v = ctx.journal.verifier()
-        return {"valide": v.valide, "nb_lignes": v.nb_lignes,
-                "premiere_ligne_corrompue": v.premiere_ligne_corrompue, "message": v.message}
+        return _verdict(ctx.journal.verifier())
+
+    @app.get("/api/journal/recu")
+    async def recu_journal():
+        """Preuve signée à conserver ailleurs (par exemple auprès de l'ANCS)."""
+        return JSONResponse(ctx.journal.recu(), headers={
+            "Content-Disposition": 'attachment; filename="recu-journal.json"'})
+
+    @app.post("/api/journal/verifier-recu")
+    async def verifier_recu(corps: CorpsRecu):
+        return _verdict(ctx.journal.verifier(corps.model_dump()))
 
     @app.get("/api/rapport")
     async def rapport(format: str = Query("md", pattern="^(md|html)$")):

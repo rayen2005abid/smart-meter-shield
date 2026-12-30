@@ -94,6 +94,7 @@ def generer_rapport_markdown(systeme: Systeme, evenements: list[Evenement] | Non
         L.append(f"- Entrées : {journal.nb_lignes} ; verdict : "
                  f"**{'intègre' if journal.valide else 'ALTÉRÉ'}** ({journal.message})")
         L.append(f"- Empreinte de la dernière entrée : `{systeme.journal.dernier_hash}`")
+        L.append(f"- Sceau du journal : `{systeme.journal.recu()['sceau']}`")
     L.append("")
     L.append("## 6. Mesures recommandées")
     L.append("- Vérifier les identifiants des opérateurs concernés et les révoquer si nécessaire.")

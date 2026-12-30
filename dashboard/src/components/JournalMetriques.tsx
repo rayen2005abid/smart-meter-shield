@@ -11,6 +11,12 @@ export function JournalMetriques({ systeme, metriques }: { systeme: EtatSysteme;
     setEnCours(true);
     try { setVerif(await api.verifierJournal()); } finally { setEnCours(false); }
   };
+  const controler = async (fichier?: File) => {
+    if (!fichier) return;
+    try { setVerif(await api.verifierRecu(JSON.parse(await fichier.text()))); }
+    catch { setVerif({ valide: false, nb_lignes: 0, premiere_ligne_corrompue: null, message: fr.journal.recuIllisible }); }
+  };
+  const lien = "rounded-champ border border-filet px-3 py-1.5 text-sm font-medium text-doux hover:bg-surface-haut hover:text-encre";
   const lat = metriques?.latence_ms;
 
   return (
@@ -21,11 +27,16 @@ export function JournalMetriques({ systeme, metriques }: { systeme: EtatSysteme;
       <div className="mt-2 flex flex-wrap items-center gap-2">
         <Bouton onClick={verifier} disabled={enCours}>{enCours ? fr.journal.verification : fr.journal.verifier}</Bouton>
         <a href="/api/rapport?format=html" target="_blank" rel="noreferrer" title={fr.journal.rapportAide}
-          className="rounded-champ border border-filet px-3 py-1.5 text-sm font-medium text-doux hover:bg-surface-haut hover:text-encre">
+          className={lien}>
           {fr.journal.rapport}
         </a>
+        <a href="/api/journal/recu" download="recu-journal.json" title={fr.journal.recuAide} className={lien}>{fr.journal.recu}</a>
+        <label className={`${lien} cursor-pointer focus-within:outline focus-within:outline-2`} title={fr.journal.recuAide}>
+          {fr.journal.controlerRecu}
+          <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => { controler(e.target.files?.[0]); e.target.value = ""; }} />
+        </label>
         <span aria-live="polite" className="text-sm font-medium" style={{ color: verif ? (verif.valide ? "#1f8a5b" : "#d7001a") : undefined }}>
-          {verif ? (verif.valide ? fr.journal.intact : `${fr.journal.altere} (ligne ${verif.premiere_ligne_corrompue})`) : ""}
+          {verif ? (verif.valide ? fr.journal.intact : verif.message) : ""}
         </span>
       </div>
       <h3 className="mt-4 text-sm font-semibold">{fr.metriques.titre}</h3>

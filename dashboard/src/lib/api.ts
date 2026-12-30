@@ -129,6 +129,7 @@ export const api = {
   evenements: (limite = 2000) =>
     appel<{ evenements: EvenementAffiche[]; total: number }>(`/api/evenements?limite=${limite}`),
   verifierJournal: () => appel<VerificationJournal>("/api/journal/verifier"),
+  verifierRecu: (recu: unknown) => post<VerificationJournal>("/api/journal/verifier-recu", recu),
   lancer: (id: string, reinitialiserAvant = true, seed = 0) =>
     post<ResultatScenario>(`/api/scenarios/${id}/lancer`, { seed, reinitialiser_avant: reinitialiserAvant }),
   reinitialiser: () => post<EtatSysteme>("/api/reinitialiser"),

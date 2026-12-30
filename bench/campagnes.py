@@ -103,6 +103,18 @@ def main() -> None:
                 r = stat.analyser(m.reference, topo, lectures[:, f], {k: v[f] for k, v in m.mesures_tr.items()},
                                   cfg.simulation, cfg.stat, j * m.intervalles_par_jour)
                 additif.append(f"tr-{z.split('-')[1]}" in [a.transformateur for a in r.transformateurs])
+    muets = []  # biais de 10 % pendant que 25 compteurs sur 250 se taisent
+    for j in jours:
+        for z in topo.zones:
+            for facteur in (0.9, 1.1):
+                f = fenetre_jour(m, j)
+                lectures = m.charge[:, f].copy()
+                idx = [topo.indice(c.id) for c in topo.compteurs_de_zone(z)]
+                lectures[idx] *= facteur
+                lectures[rng.sample(idx, 25)] = float("nan")
+                r = stat.analyser(m.reference, topo, lectures, {k: v[f] for k, v in m.mesures_tr.items()},
+                                  cfg.simulation, cfg.stat, j * m.intervalles_par_jour)
+                muets.append(f"tr-{z.split('-')[1]}" in [a.transformateur for a in r.transformateurs])
     isoles = []
     for _ in range(200):
         j, c = rng.choice(list(jours)), rng.choice(topo.compteurs)
@@ -122,12 +134,13 @@ def main() -> None:
         "gel_rafale_ms_max": max(delais),
         "detection_pct": detection,
         "detection_additive_10_pct": round(100 * sum(additif) / len(additif), 1),
+        "detection_10_pct_avec_25_muets": round(100 * sum(muets) / len(muets), 1),
         "detection_compteur_isole_30_pct": round(100 * sum(isoles) / len(isoles), 1),
         "fausses_alertes_pct": round(100 * fausses / (len(jours) * len(topo)), 2),
         # « avant » : mesuré sur la version sans limites cumulées.
         "lente": {"sans_shield": 249, "avant": 249, "apres": attaque(cfg, True)},
         "repartie": {"sans_shield": 300, "avant": 48, "apres": attaque(cfg, False)},
-        "protocole": "simulation isolée, 15 jours hors calibrage, 1 000 compteurs",
+        "protocole": "simulation isolée sur courbes réelles de Laâyoune, 15 jours hors calibrage, 1 000 compteurs",
     }
     Path(__file__).with_name("resultats.json").write_text(json.dumps(res, indent=2), encoding="utf-8", newline="\n")
     print(json.dumps(res, indent=2))

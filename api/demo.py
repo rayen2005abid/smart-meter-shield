@@ -110,9 +110,12 @@ class Surveillance:
         self.position = debut if not self.position or self.position + 4 > fin_max else self.position + 4
         fen = slice(self.position - ipj, self.position)
         lectures = m.charge[:, fen].copy()
-        if self.injection == "biais":
+        if self.injection in ("biais", "muet"):
             for c in m.topologie.compteurs_de_zone("zone-1"):
                 lectures[m.topologie.indice(c.id)] *= 0.7
+            if self.injection == "muet":  # dix compteurs se taisent pour masquer la fraude
+                for c in m.topologie.compteurs_de_zone("zone-1")[:10]:
+                    lectures[m.topologie.indice(c.id)] = np.nan
         elif self.injection == "fige":
             conc = m.topologie.concentrateurs[0]
             for c in m.topologie.compteurs_de_concentrateur(conc):
@@ -122,7 +125,7 @@ class Surveillance:
         r = stat.analyser(m.reference, m.topologie, lectures, mesures, s.cfg.simulation, s.cfg.stat,
                           self.position - ipj)
         residus = stat.residu_relatif(m.topologie, lectures[:, -4:], {k: v[-4:] for k, v in mesures.items()},
-                                      s.cfg.simulation)
+                                      s.cfg.simulation, m.reference.poids, s.cfg.stat.part_estimee_max)
         ecarts = {}
         for tr, v in residus.items():
             v = v[~np.isnan(v)]
@@ -130,7 +133,8 @@ class Surveillance:
         self.historique = (self.historique + [ecarts])[-48:]
         # On ne prévient l'automate que lorsque la situation change.
         signature = (tuple(a.transformateur for a in r.transformateurs),
-                     tuple(a.concentrateur for a in r.concentrateurs))
+                     tuple(a.concentrateur for a in r.concentrateurs),
+                     tuple(a.transformateur for a in r.silences))
         if signature != self._signature:
             self._signature = signature
             if any(signature):
@@ -166,7 +170,7 @@ def installer_demo(app: FastAPI, ctx, diffuser_etat) -> Surveillance:
 
     @app.post("/api/surveillance/injecter/{type_}")
     async def injecter(type_: str):
-        if type_ not in ("aucune", "biais", "fige"):
+        if type_ not in ("aucune", "biais", "muet", "fige"):
             raise ErreurApi(404, "injection_inconnue", f"Injection inconnue : {type_}")
         surv.injection = None if type_ == "aucune" else type_
         return surv.etat()
