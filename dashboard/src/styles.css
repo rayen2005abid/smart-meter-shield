@@ -3,37 +3,36 @@
 @import "@fontsource/carlito/700.css";
 @import "@fontsource-variable/readex-pro";
 
-/* Jetons de design : définis une seule fois. Repris des documents du challenge :
-   bandeau marine, filet doré, titres bleus, encadrés rouge et turquoise.
-   L'identité tunisienne : bleu de Sidi Bou Saïd, rouge du drapeau, étoile à huit branches. */
+/* Jetons de design de la vue technique, alignés sur la plateforme (plateforme/plateforme.css) :
+   jaune pour l'électricité, rouge pour l'attaque, turquoise pour le Shield. */
 @theme {
-  --color-fond: #fdf7fc;          /* page : chaux légèrement bleutée */
+  --color-fond: #f4f6fa;          /* page : chaux légèrement bleutée */
   --color-surface: #ffffff;
-  --color-surface-haut: #f4ecfa;
-  --color-filet: #eadcf2;
-  --color-encre: #35264f;         /* texte principal (15:1 sur blanc) */
-  --color-doux: #6d5c87;          /* texte secondaire (6,4:1 sur blanc) */
+  --color-surface-haut: #e9edf5;
+  --color-filet: #d5dbe8;
+  --color-encre: #14203c;         /* texte principal (15:1 sur blanc) */
+  --color-doux: #52607f;          /* texte secondaire */
 
-  --color-marine: #3b2b66;        /* bandeau et carte de nuit, comme les PDF */
-  --color-marine-haut: #4e3a85;
-  --color-or: #f48fc0;            /* filet doré des PDF */
-  --color-or-doux: #ffd66b;       /* fenêtres éclairées */
-  --color-bleu: #7c4fd0;          /* bleu de Sidi Bou Saïd */
-  --color-bleu-doux: #f0e7fd;
-  --color-eteint: #5a4a86;
+  --color-marine: #101b36;        /* bandeau et carte de nuit, comme les PDF */
+  --color-marine-haut: #1b2a50;
+  --color-or: #ffc65c;            /* électricité */
+  --color-or-doux: #ffc65c;       /* fenêtres éclairées */
+  --color-bleu: #1f5fbf;          /* bleu de Sidi Bou Saïd */
+  --color-bleu-doux: #e3ecfa;
+  --color-eteint: #33426b;
 
-  --color-normal: #1f8a5b;
-  --color-surveillance: #2563c9;
-  --color-alerte: #c96a00;
-  --color-confinement: #d7001a;   /* rouge de Tunisie */
-  --color-sans: #fff0f4;          /* encadré « sans protection » des PDF */
-  --color-avec: #e6f8f3;          /* encadré « avec Shield » des PDF */
-  --color-turquoise: #0e8a82;
+  --color-normal: #0b766f;
+  --color-surveillance: #1f5fbf;
+  --color-alerte: #a85a00;
+  --color-confinement: #c02f21;   /* attaque */
+  --color-sans: #fbe3e0;          /* encadré « sans protection » des PDF */
+  --color-avec: #dcf2ee;          /* encadré « avec Shield » des PDF */
+  --color-turquoise: #0b766f;
 
   --font-titre: "Readex Pro Variable", "Carlito", ui-sans-serif, system-ui, sans-serif;
   --font-texte: "Carlito", ui-sans-serif, system-ui, sans-serif;
 
-  --radius-champ: 0.85rem;
+  --radius-champ: 6px;
   --radius-puce: 999px;
 }
 
@@ -61,12 +60,6 @@ h1, h2, h3, .titre { font-family: var(--font-titre); letter-spacing: -0.005em; }
 }
 
 * { scrollbar-width: thin; scrollbar-color: var(--color-filet) transparent; }
-
-/* Zellige : étoile à huit branches (khatem) répétée, très discrète. */
-.zellige {
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='56' height='56' viewBox='0 0 56 56'><g fill='none' stroke='%23ffd66b' stroke-opacity='0.13' stroke-width='1'><rect x='14' y='14' width='28' height='28'/><rect x='14' y='14' width='28' height='28' transform='rotate(45 28 28)'/></g></svg>");
-  background-size: 56px 56px;
-}
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }

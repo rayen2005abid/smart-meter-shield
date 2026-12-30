@@ -84,7 +84,7 @@ export function Comparaison({ topologie, autorise, fermer }: { topologie: Topolo
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="titre-comparaison" className="fixed inset-0 z-50 flex flex-col bg-fond">
-      <header className="sur-marine zellige flex items-center justify-between gap-4 border-b-[3px] border-or bg-marine px-6 py-3 text-white">
+      <header className="sur-marine flex items-center justify-between gap-4 border-b-[3px] border-or bg-marine px-6 py-3 text-white">
         <h2 id="titre-comparaison" className="titre text-2xl font-semibold">{fr.comparaison.titre}</h2>
         <div className="flex items-center gap-2">
           <Bouton variante="marine" onClick={jouer} disabled={!autorise || phase === "calcul"} className="!border-or-doux !text-or-doux">
@@ -112,10 +112,10 @@ export function Comparaison({ topologie, autorise, fermer }: { topologie: Topolo
                 <span className="block text-sm font-normal text-doux">{fr.comparaison.coupesSans}</span>
               </p>
             </div>
-            <div className="sur-marine zellige min-h-0 flex-1 bg-marine p-3 text-white">
+            <div className="sur-marine min-h-0 flex-1 bg-marine p-3 text-white">
               {cote ? (
                 <CarteQuartier key={`${id}-${cle}`} topologie={topologie} coupes={cote.coupes} delais={cote.delais}
-                  effets={cote.effets} isoles={[]} bouclierActif={protege} couleurEtat="#4fd1e8"
+                  effets={cote.effets} isoles={[]} bouclierActif={protege} couleurEtat="#35d6c8"
                   coupesParZone={vide} compact titre={protege ? fr.comparaison.avec : fr.comparaison.sans} />
               ) : (
                 <div className="flex h-full items-center justify-center text-sm text-white/75">

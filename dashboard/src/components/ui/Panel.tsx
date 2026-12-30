@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 
-/** Section de l'interface : titre bleu souligné d'un filet doré, comme dans les documents du challenge. */
+/** Section de l'interface : titre et contenu. */
 export function Panel({ titre, droite, children, className = "", id }: {
   titre: string; droite?: ReactNode; children: ReactNode; className?: string; id?: string;
 }) {
   return (
     <section aria-labelledby={id} className={`px-5 py-4 ${className}`}>
-      <div className="mb-3 flex items-baseline justify-between gap-3 border-b border-or pb-1.5">
-        <h2 id={id} className="titre text-[17px] font-semibold text-bleu">{titre}</h2>
+      <div className="mb-3 flex items-baseline justify-between gap-3 pb-0">
+        <h2 id={id} className="titre text-[17px] font-semibold">{titre}</h2>
         {droite}
       </div>
       {children}

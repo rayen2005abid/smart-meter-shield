@@ -113,9 +113,12 @@ class AutomateReponse:
     def _ecouter(self, evt: Evenement) -> None:
         if evt.raison == Raison.CHANGEMENT_ETAT:
             return
-        if evt.raison in (Raison.RAFALE_DETECTEE, Raison.LIMITE_CUMULEE):
+        raison = evt.raison
+        if raison == Raison.OBSERVATION:  # même jugement qu'en protection, sans blocage
+            raison = Raison(evt.details["raison"])
+        if raison in (Raison.RAFALE_DETECTEE, Raison.LIMITE_CUMULEE):
             self.signaler(0.9, evt.horodatage_ms, "rafale d'ordres sensibles")
-        elif evt.raison in (Raison.SIGNATURE_INVALIDE, Raison.REJEU):
+        elif raison in (Raison.SIGNATURE_INVALIDE, Raison.REJEU):
             self._rejets_auth.append(evt.horodatage_ms)
             while self._rejets_auth and self._rejets_auth[0] < evt.horodatage_ms - 60_000:
                 self._rejets_auth.popleft()
@@ -124,7 +127,7 @@ class AutomateReponse:
                 self.signaler(0.65, evt.horodatage_ms, "ordres falsifiés ou rejoués répétés")
             elif n >= 3:
                 self.signaler(0.4, evt.horodatage_ms, "ordres falsifiés ou rejoués")
-        elif evt.raison == Raison.SITE_CRITIQUE_QUORUM:
+        elif raison == Raison.SITE_CRITIQUE_QUORUM:
             self.signaler(0.4, evt.horodatage_ms, "ordre sensible sur un site critique")
 
     def signaler(self, score: float, maintenant_ms: int, motif: str) -> Evenement | None:

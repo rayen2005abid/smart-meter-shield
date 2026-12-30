@@ -61,6 +61,8 @@ class Passerelle:
         # DÉMONSTRATION UNIQUEMENT : simule un réseau sans passerelle pour la comparaison
         # « sans Shield / avec Shield ». Désactivé par défaut, jamais utilisé par les tests de sécurité.
         self.sans_protection = False
+        # Première étape d'un déploiement : tout vérifier et tout signaler, sans rien bloquer.
+        self.observation = False
         self.latences_us: list[float] = []
         self.evenements: list[Evenement] = []
         self.conserver_evenements = True
@@ -140,16 +142,35 @@ class Passerelle:
         if self.indisponible and ordre.sensible:
             return self._emettre(ordre, 0, Decision.REJETE, Raison.MODE_DEGRADE)
 
+        niveau, decision, raison, details, plan = self._juger(ordre, maintenant)
+        if decision != Decision.ACCEPTE:
+            if self.observation and self.topologie.compteur(ordre.compteur_id) is not None:
+                # Observation : l'ordre passe comme avant l'installation du Shield, mais on
+                # consigne ce qui aurait été décidé.
+                return self._livrer(ordre, niveau, Raison.OBSERVATION,
+                                    {**(details or {}), "aurait": decision.value, "raison": raison.value})
+            if decision == Decision.GELE:
+                return self._geler(ordre, raison, details)
+            return self._emettre(ordre, niveau, decision, raison, details)
+        if plan is None:
+            return self._livrer(ordre, 2, raison, details, sans_approbation=True)
+        evt = self._livrer(ordre, 2, raison, {**(details or {}), "plan_id": plan.id})
+        if evt.decision == Decision.ACCEPTE:
+            plan.faits.add(ordre.compteur_id)
+        return evt
+
+    def _juger(self, ordre: Ordre, maintenant: int):
+        """Décide sans agir sur le réseau : (niveau, décision, raison, détails, plan de travaux)."""
         # Niveau 1 : authenticité et fraîcheur.
         _, v = auth.verifier(ordre, self.etat_auth, self._cles, self.cfg.auth, maintenant)
         if not v.ok:
-            return self._emettre(ordre, 1, Decision.REJETE, v.raison, v.details)
+            return 1, Decision.REJETE, v.raison, v.details, None
 
         compteur = self.topologie.compteur(ordre.compteur_id)
         if compteur is None:
-            return self._emettre(ordre, 1, Decision.REJETE, Raison.COMPTEUR_INCONNU)
+            return 1, Decision.REJETE, Raison.COMPTEUR_INCONNU, None, None
         if compteur.zone != ordre.zone:
-            return self._emettre(ordre, 1, Decision.REJETE, Raison.ZONE_INCOHERENTE)
+            return 1, Decision.REJETE, Raison.ZONE_INCOHERENTE, None, None
 
         # Niveau 2 : disjoncteur de masse et sites critiques.
         plan = None
@@ -164,18 +185,12 @@ class Passerelle:
             planifie=plan is not None,
         )
         if not vm.passe:
-            return self._geler(ordre, vm.raison, vm.details)
+            return 2, Decision.GELE, vm.raison, vm.details, None
 
         # Confinement : seuls les ordres approuvés par quorum passent.
         if self.confinement and ordre.sensible:
-            return self._geler(ordre, Raison.CONFINEMENT_QUORUM_REQUIS, vm.details)
-
-        if plan is None:
-            return self._livrer(ordre, 2, Raison.ORDRE_VALIDE, vm.details, sans_approbation=True)
-        evt = self._livrer(ordre, 2, Raison.ORDRE_VALIDE, {**(vm.details or {}), "plan_id": plan.id})
-        if evt.decision == Decision.ACCEPTE:
-            plan.faits.add(ordre.compteur_id)
-        return evt
+            return 2, Decision.GELE, Raison.CONFINEMENT_QUORUM_REQUIS, vm.details, None
+        return 2, Decision.ACCEPTE, Raison.ORDRE_VALIDE, vm.details, plan
 
     def _geler(self, ordre: Ordre, raison: Raison, details: dict | None) -> Evenement:
         _, demande = quorum.creer_demande(
@@ -310,6 +325,10 @@ class Passerelle:
 
     # --- hooks pour le niveau 3 / l'automate -------------------------------------------
     def bloquer_concentrateur(self, concentrateur_id: str, raison: Raison) -> Evenement:
+        if self.observation:
+            return self._emettre(None, 3, Decision.ACCEPTE, Raison.OBSERVATION,
+                                 {"concentrateur": concentrateur_id, "aurait": Decision.QUARANTAINE.value,
+                                  "raison": raison.value}, cible=concentrateur_id)
         self._liaison.isoler_concentrateur(concentrateur_id)
         self.concentrateurs_isoles.add(concentrateur_id)
         return self._emettre(

@@ -45,7 +45,7 @@ export function ConsoleScenarios({ scenarios, enCours, resultat, lancer, reiniti
         ) : resultat ? (
           <div className="grid gap-x-8 gap-y-1 md:grid-cols-2">
             <div>
-              <p className="font-medium" style={{ color: resultat.succes ? "#1f8a5b" : "#d7001a" }}>
+              <p className="font-medium" style={{ color: resultat.succes ? "#0b766f" : "#c02f21" }}>
                 {resultat.succes ? fr.console.reussi : fr.console.echec}
               </p>
               <p className="text-sm text-doux">{resultat.attendu}</p>
@@ -56,7 +56,7 @@ export function ConsoleScenarios({ scenarios, enCours, resultat, lancer, reiniti
             <ul className="space-y-0.5 text-sm">
               {Object.entries(resultat.verifications).map(([cle, ok]) => (
                 <li key={cle} className="flex gap-2">
-                  <span aria-hidden style={{ color: ok ? "#1f8a5b" : "#d7001a" }}>{ok ? "✓" : "✗"}</span>
+                  <span aria-hidden style={{ color: ok ? "#0b766f" : "#c02f21" }}>{ok ? "✓" : "✗"}</span>
                   <span className="sr-only">{ok ? "Vérifié : " : "Non vérifié : "}</span>
                   <span className={ok ? "" : "text-confinement"}>{libellesVerification[cle] ?? cle.replace(/_/g, " ")}</span>
                 </li>

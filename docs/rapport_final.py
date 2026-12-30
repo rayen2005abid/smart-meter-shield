@@ -1,13 +1,18 @@
 """Génère le PDF final (HTML puis impression Edge) : python docs/rapport_final.py <profil Edge>.
 
-Données : bench/resultats.json (bench.campagnes) et docs/figures.json (docs.donnees_figures).
+Données : bench/resultats.json (bench.campagnes), docs/figures.json (docs.donnees_figures) et essais du
+laboratoire (api.laboratoire), rejoués à chaque génération. Captures : docs/img/*.jpg (plateforme, 1366 px, rendu x2).
 """
 import json, re, subprocess, sys
 from pathlib import Path
 
 ICI = Path(__file__).resolve().parent
 sys.path.insert(0, str(ICI))
+sys.path.insert(0, str(ICI.parent))
 from schemas import *
+from api.laboratoire import Attaque, essayer
+from attacks.monde import construire_monde
+from shield.config import Configuration
 
 R = json.loads((ICI.parent / "bench" / "resultats.json").read_text(encoding="utf-8"))
 F = json.loads((ICI / "figures.json").read_text(encoding="utf-8"))
@@ -24,6 +29,33 @@ def barres(titre, v):
     b = "".join(f'<div class="bl"><span>{n}</span><span class="piste"><i style="width:{100*x/v["sans_shield"]:.1f}%;background:{c}"></i></span><b>{x}</b></div>'
                 for n, x, c in (("Sans passerelle", v["sans_shield"], ROUGE), ("1<sup>re</sup> version", v["avant"], OR), ("Version finale", v["apres"], SARCELLE)))
     return f'<div class="carte"><h3>{titre}</h3>{b}</div>'
+
+def capture(nom, largeur, x, y, l, h):
+    """Partie utile d'une capture de la plateforme (coordonnées à l'écran)."""
+    return f'<svg class="cap" viewBox="{x} {y} {l} {h}" style="width:{largeur}%;margin:auto"><image href="img/{nom}.jpg" width="1366" height="768"/></svg>'
+
+CFG = Configuration()
+def essai(**k): return essayer(CFG, Attaque(**k))
+U, PR, OSC, HOP, LEN, FAUX, OBS = (essai(**k) for k in (
+    dict(type="compte_vole", nb=200), dict(type="mesures", cible="zone-1", nb=60, part_pct=60),
+    dict(type="oscillation", cible="zone-2", nb=50, duree_s=60), dict(type="compte_vole", cible="hopital", nb=1),
+    dict(type="compte_vole", cible="reseau", nb=300, duree_s=86400), dict(type="faux", cible="zone-3", nb=200),
+    dict(type="compte_vole", nb=200, mode="observer")))
+MENT = essai(type="mesures", cible="zone-2", nb=200, part_pct=10)
+coupes = lambda e, k: f"{len(e[k]['coupes'])} coupés"
+SIG = [100 * v for v in construire_monde(CFG.simulation, CFG.stat).reference.sigma_residu.values()]
+SEUIL = max(max(CFG.stat.seuil_residu_sigma * v, 100 * CFG.stat.seuil_residu_rel_min) for v in SIG)
+assert not HOP["avec"]["coupes"] and MENT["par_bilan"] and MENT["nb_faux"] > MENT["nb_vrais"]
+
+# Budget du pilote : prix publics relevés en décembre 2026, cours moyens BCT du 3 décembre 2026 (La Presse, 6 déc. 2026).
+# Serveurs : Dell PowerEdge R360 (dell.com/en-ie) ; coffres : YubiHSM 2 FIPS (yubico.com) ; compteurs : 180 DT (STEG, Business News, 27 nov. 2026).
+EUR, USD = 3.3506, 3.06809
+MOIS, TARIF = 9 + 5, 4000  # personnes-mois (hypothèse haute de l'équipe) et coût mensuel complet retenu, en dinars
+SERVEURS, COFFRES, BANC = 2 * 15150.82 * EUR, 2 * 950 * USD, 50 * 180
+SOUS_TOTAL = MOIS * TARIF + SERVEURS + COFFRES + BANC
+TOTAL = 1.2 * SOUS_TOTAL
+ANNUEL = 6 * TARIF + (SERVEURS + COFFRES) / 5
+def dt(v, pas=100): return f"{round(v / pas) * pas:,.0f}".replace(",", "&nbsp;")
 
 K, P, M, X = mi("K"), mi("P"), mi("M"), mi("x")
 o, z, c, a, n, t, i = (mi(v) for v in "ozcanti")
@@ -63,7 +95,7 @@ th {{ background:{MARINE}; color:#fff; text-align:left; padding:3px 6px }} td {{
 .chiffres {{ display:flex; gap:4px; margin:6px 0 }} .chiffres div {{ flex:1; background:{CLAIR}; text-align:center; padding:5px }}
 .chiffres b {{ display:block; font-size:16pt; color:{MARINE}; line-height:1.15 }} .chiffres span {{ font-size:8.5pt }}
 .bl {{ display:flex; gap:6px; align-items:center; font-size:9pt; margin:2px 0 }} .bl>span:first-child {{ width:86px }} .piste {{ flex:1; height:9px; background:#e8eef3; border-radius:9px }} .piste i {{ display:block; height:9px; border-radius:9px }} .bl b {{ width:26px; text-align:right }}
-figure {{ margin:5px 0; break-inside:avoid }} img {{ width:100%; border:1px solid #d5dee6; border-radius:6px }} svg {{ width:100%; display:block }} figcaption {{ font-size:8.5pt; color:#5b6b7d; text-align:center; font-style:italic; margin-top:2px }}
+figure {{ margin:5px 0; break-inside:avoid }} img {{ width:100%; border:1px solid #d5dee6; border-radius:6px }} svg {{ width:100%; display:block }} .cap {{ border:1px solid #d5dee6; border-radius:6px }} figcaption {{ font-size:8.5pt; color:#5b6b7d; text-align:center; font-style:italic; margin-top:2px }}
 .eq {{ display:flex; align-items:center; background:#f8fafc; border-left:3px solid {SARCELLE}; padding:3px 8px; margin:3px 0; break-inside:avoid }} .eq math {{ flex:1; font-size:11.5pt; font-family:"Cambria Math" }} .eq span {{ color:#5b6b7d; font-size:9pt }}
 .expl {{ font-size:9.3pt }} .src {{ font-size:7.8pt; word-break:break-all; line-height:1.28 }}
 </style><body>
@@ -74,11 +106,11 @@ Protéger le réseau électrique intelligent tunisien : une passerelle de défen
 <div class="resume"><b>Résumé exécutif.</b> La STEG déploie des compteurs pilotables à distance [3][4]. Un ordre falsifié, rejoué ou envoyé en rafale pourrait éteindre des quartiers entiers. Smart Meter Shield se place entre le centre de contrôle et les concentrateurs, sans modifier les compteurs. L'idée de la phase 1 est devenue un <b>démonstrateur qui fonctionne</b> sur 1 000 compteurs simulés : {fr(R['forges_bloques_pct'])} % des ordres invalides bloqués, une rafale de 300 coupures arrêtée après {F['rafale_avec']['final']} compteurs, et une fraude de 10 % sur un quartier révélée par la physique.</div>
 
 <h2>1. Le problème : un réseau qui se numérise plus vite qu'il ne se protège</h2>
-<div class="chiffres"><div><b>≈ 5 millions</b><span>d'abonnés visés d'ici 2035 [1]</span></div><div><b>80 000 à 85 000</b><span>compteurs posés au printemps 2026 [2][3]</span></div><div><b>450 000 à 500 000</b><span>annoncés d'ici fin 2026, selon les sources&nbsp;[2][13]</span></div></div>
+<div class="chiffres"><div><b>≈ 5 millions</b><span>d'abonnés visés d'ici 2035 [1]</span></div><div><b>≈ 280 000</b><span>compteurs posés en novembre 2026 [18], contre 80 000 à 85 000 au printemps [2][3]</span></div><div><b>450 000</b><span>visés en 2027 [18] ; 500 000 étaient annoncés pour fin 2026 [13]</span></div></div>
 <p>Le compteur intelligent communique dans les deux sens et permet de couper ou de rétablir le service à distance [3][4]. Ce pouvoir se concentre en un point : un compte d'opérateur compromis suffirait à émettre des milliers d'ordres d'apparence légitime. Trois risques en découlent :</p>
 <ul><li><b>Coupures de masse</b> : quartiers, hôpitaux et stations de pompage compris.</li><li><b>Falsification des mesures</b> : facturation faussée, pertes non détectées, pilotage du réseau trompé.</li><li><b>Concentrateur compromis</b> : des centaines de compteurs isolés ou trompés d'un seul coup.</li></ul>
 <p>L'effet domino est déjà visible : les coupures de courant affectent les stations de pompage de la SONEDE [5][12]. Protéger l'énergie, c'est aussi protéger l'eau.</p>
-<p><b>Un contexte qui impose d'anticiper.</b> Le détournement de l'application MyTT a montré que les opérateurs publics tunisiens sont des cibles [6]. Une circulaire impose de signaler sans délai tout incident à l'ANCS [7], et la stratégie nationale de cybersécurité 2026-2030 est finalisée [8]. En octobre 2026, la STEG a suspendu son site à titre préventif face à une alerte mondiale, sans attaque avérée [9]. <b>Aucun incident sur les compteurs de la STEG n'a été publiquement rapporté</b> : le projet est préventif. Avec moins de 2 % du parc posé, la sécurité peut encore être conçue avant le déploiement de masse.</p>
+<p><b>Un contexte qui impose d'anticiper.</b> Le détournement de l'application MyTT a montré que les opérateurs publics tunisiens sont des cibles [6]. Une circulaire impose de signaler sans délai tout incident à l'ANCS [7], et la stratégie nationale de cybersécurité 2026-2030 est finalisée [8]. En octobre 2026, la STEG a suspendu son site à titre préventif face à une alerte mondiale, sans attaque avérée [9]. <b>Aucun incident sur les compteurs de la STEG n'a été publiquement rapporté</b> : le projet est préventif. Avec environ 6 % du parc posé, la sécurité peut encore être conçue avant le déploiement de masse.</p>
 <div class="duo"><div class="carte rouge"><h3>Sans protection (simulé)</h3>Un compte d'opérateur est volé. En 10 secondes, 300 ordres de coupure correctement signés partent vers les concentrateurs. <b>300 compteurs s'éteignent</b>, sans trace fiable.</div><div class="carte bleu"><h3>Avec Smart Meter Shield (simulé)</h3>La cadence anormale est détectée et les ordres sont gelés en {F['rafale_avec']['premier_gel']['instant_ms']} ms. <b>{F['rafale_avec']['final']} compteurs sont coupés</b>, l'alerte part et le rapport pour l'ANCS est prêt.</div></div>
 
 <h3>De l'idée (phase 1) à la réalisation (phase 2)</h3>
@@ -87,7 +119,8 @@ Protéger le réseau électrique intelligent tunisien : une passerelle de défen
 ["Disjoncteur de masse et quorum 2 sur 3","Fait, plus des plafonds sur tout le réseau et des plans de travaux approuvés à l'avance"],
 ["Score z robuste et bilan d'énergie","Fait, plus l'estimation des compteurs qui se taisent. CUSUM écrit, pas encore activé"],
 ["Données synthétiques","Remplacées par la forme de courbes réelles mesurées au Maroc [15]"],
-["Journal chaîné, rapport pour l'ANCS","Fait, plus un sceau qui révèle la suppression des dernières lignes"]])}
+["Journal chaîné, rapport pour l'ANCS","Fait, plus un sceau qui révèle la suppression des dernières lignes"],
+["Non prévu","<b>Ajoutés</b> : laboratoire d'attaques sur copie isolée et mode observation (signaler sans bloquer)"]])}
 
 <h2 class="page">2. La solution : une défense en profondeur à trois niveaux</h2>
 <p>La passerelle est le <b>seul chemin</b> vers les concentrateurs ; un test automatique le vérifie. Elle pose trois questions indépendantes&nbsp;: un attaquant qui trompe un niveau doit encore tromper les suivants.</p>
@@ -107,7 +140,7 @@ Protéger le réseau électrique intelligent tunisien : une passerelle de défen
 {figure(5, f"<div class='duo'>{graphe_rafale(F)}{graphe_bilan(F)}</div>", "les niveaux 2 et 3 en action (courbes calculées par le démonstrateur).")}
 <h3>Niveau 3 : la physique est-elle respectée ? (conservation de l'énergie)</h3>
 {EQ7}<div class="duo"><div>{EQ8}</div><div>{EQ9}</div></div>
-<p class="expl">Le transformateur mesure ce qui est réellement fourni ; ρ = 4 % de pertes techniques. μ et σ sont calibrés sans attaque puis figés (σ = {fr(round(F['sigma_pct'], 1))}&nbsp;%). Alerte si l'anomalie dure au moins la moitié de la fenêtre. L'équation (9) estime un compteur muet par son poids habituel <i>w</i> et la médiane de sa zone : se taire ne cache pas une fraude, tant que moins de 30 % de l'énergie est estimée.</p>
+<p class="expl">Le transformateur mesure ce qui est réellement fourni ; ρ = 4 % de pertes techniques. μ et σ sont calibrés sans attaque puis figés (σ de {fr(round(min(SIG), 1))} à {fr(round(max(SIG), 1))}&nbsp;% selon le quartier, soit un seuil de 5 à {fr(round(SEUIL, 1))}&nbsp;%). Alerte si l'anomalie dure au moins la moitié de la fenêtre. L'équation (9) estime un compteur muet par son poids habituel <i>w</i> et la médiane de sa zone : se taire ne cache pas une fraude, tant que moins de 30 % de l'énergie est estimée.</p>
 {EQ10}
 <p class="expl">Le score z repère un compteur isolé qui s'écarte de ses habitudes (même heure, même type de jour). Médiane et MAD (écart absolu médian) résistent aux valeurs aberrantes ; 1,4826 ramène la MAD à un écart-type. Alerte si le z moyen, recentré sur sa zone, dépasse 0,6 en valeur absolue.</p>
 <h3>Réponse graduée et preuve</h3>
@@ -116,37 +149,49 @@ Protéger le réseau électrique intelligent tunisien : une passerelle de défen
 {figure(6, automate(), "automate de réponse. La montée est immédiate, la descente se fait un cran à la fois.")}
 
 <h2>4. Ce qui a été réalisé</h2>
-<p>Démonstrateur complet en Python (FastAPI) avec tableau de bord web, sur un ordinateur portable, sans GPU, cloud ni apprentissage automatique. <b>155 tests automatiques réussis.</b> Le centre de contrôle, la passerelle et les concentrateurs peuvent tourner en trois programmes séparés reliés par des messages signés. La forme de la consommation vient de <b>mesures réelles à Laâyoune (Maroc)</b> [15] ; le réseau, les foyers et les attaques sont simulés.</p>
-{figure(7, '<img src="img/reseau.png" style="width:86%;display:block;margin:auto">', "le tableau de bord : quatre zones pilotes, hôpital, station de pompage et lanceur d'attaques.")}
-{figure(8, '<svg viewBox="222 188 1162 706" style="width:86%;margin:auto"><image href="img/attaque.png" width="1600" height="1060"/></svg>', "une attaque en détail : l'ordre envoyé, les octets signés de l'équation (2), le contrôle qui bloque et la raison.")}
-{table(["Scénario joué (simulé)","Niveau","Résultat obtenu"], [["S1 · Ordre signé avec une mauvaise clé","1","Rejet, aucun compteur touché"],["S2 · Rejeu d'un ordre légitime","1","Rejet : nonce déjà vu"],["S3 · Rafale de 300 coupures en 10 s (compte compromis)","2","Gel en moins de 2 s, confinement"],["S4 · Coupure d'un hôpital ou d'une station de pompage","2","Quorum et délai de rétractation"],["S5 · Biais de ± 30 % sur un quartier","3","Détecté par le bilan d'énergie"],["S6 · Concentrateur aux mesures figées","3","Mise en quarantaine"]])}
+<p>Démonstrateur complet en Python (FastAPI) et plateforme web, sur un ordinateur portable, sans GPU, cloud ni apprentissage automatique. <b>178 tests automatiques réussis.</b> Le centre de contrôle, la passerelle et les concentrateurs peuvent tourner en trois programmes séparés reliés par des messages signés. La forme de la consommation vient de <b>mesures réelles à Laâyoune (Maroc)</b> [15] ; le réseau, les foyers et les attaques sont simulés.</p>
+<p>La plateforme compte quatre pages : <b>Supervision</b> (la ville, les alertes et les ordres à approuver), <b>Laboratoire d'attaques</b>, <b>Consommation</b> et <b>Résultats</b>. Dans le laboratoire, chacun choisit une attaque connue ou crée la sienne. Elle est jouée sur des copies isolées du réseau, avec et sans Shield, par le même code que la passerelle.</p>
+{figure(7, capture("labo-systeme", 82, 24, 302, 1318, 448), "le laboratoire, dans le système. Les ordres d'un compte volé franchissent quatre contrôles et sont gelés par le cinquième, le rythme.")}
+{figure(8, capture("labo-villes", 78, 30, 308, 1306, 342), f"la même attaque sur les deux villes : {len(U['sans']['coupes'])} foyers coupés sans Shield (en noir), {len(U['avec']['coupes'])} avec.")}
+{figure(9, "<div class='duo' style='margin:0 5%'>" + capture("supervision", 88, 0, 60, 1366, 708) + capture("consommation", 88, 22, 142, 1330, 690) + "</div>", "à gauche, la supervision ; à droite, la consommation des 1 000 compteurs sur une journée et la fiche de l'un d'eux.")}
+<p><b>Après le blocage</b>, le laboratoire montre la suite : l'alerte, les ordres en attente, la décision de deux personnes (refuser, accorder, ou laisser expirer après 60 s), le journal scellé et le rapport d'incident prérempli.</p>
+{table(["Attaque jouée dans le laboratoire","Sans Shield","Avec le Shield","Ce qui l'arrête"], [
+["Compte volé, 200 coupures en 10 s (inspirée de l'Ukraine, 2015 [16])",coupes(U,"sans"),f"<b>{coupes(U,'avec')}</b>","Rythme (4)"],
+["200 faux ordres, sans la clé",coupes(FAUX,"sans"),f"<b>{coupes(FAUX,'avec')}</b>","Signature (2)"],
+["Un ordre valide contre l'hôpital","Hôpital coupé","<b>Hôpital alimenté</b>","Deux accords (6)"],
+["50 compteurs allumés et éteints sans arrêt, 1 min",f"{OSC['sans']['bascules']} bascules",f"<b>{OSC['avec']['bascules']} bascules</b>","Rythme (4)"],
+["300 coupures étalées sur 24 h",coupes(LEN,"sans"),f"<b>{coupes(LEN,'avec')}</b>","Plafond sur 24 h (5)"],
+["60 compteurs déclarant 60 % de moins (Porto Rico, 2009 [17])","Non vue",f"<b>{PR['nb_vrais']} désignés sur {PR['nb_vises']}</b>, {PR['nb_faux']} à tort","Bilan, score z (8)(10)"]])}
+<p class="expl">« Sans Shield » suppose un réseau qui exécute tout ordre reçu. En mode observation, le Shield signale {OBS['nb_refuses']} des {OBS['nb_ordres']} ordres du premier cas et n'en bloque aucun. Six scénarios automatiques couvrent aussi le rejeu, le biais de ± 30 % et le concentrateur figé.</p>
 
 <h2>5. Résultats mesurés face aux objectifs de la phase 1</h2>
 {table(["Indicateur","Objectif","Mesuré","Protocole"], [
 ["Ordres falsifiés, rejoués ou périmés bloqués","100 %",f"<b>{fr(R['forges_bloques_pct'])} %</b>","1 000 ordres invalides"],
 ["Rafale de coupures gelée","&lt; 2 s",f"<b>{R['gel_rafale_ms_max']} ms</b> au pire","S3, 50 répétitions, temps simulé"],
-["Falsification d'un quartier (biais de 10 %)","≥ 90 %",f"<b>{fr(R['detection_pct']['10 %'])} %</b>, biais multiplicatif ou additif","4 zones, 15 jours hors calibrage"],
-["Même fraude, avec 25 compteurs muets sur 250","≥ 90 %",f"<b>{fr(R['detection_10_pct_avec_25_muets'])} %</b>","4 zones, 15 jours"],
+["Falsification d'un quartier (biais de 10 %)","≥ 90 %",f"<b>{fr(R['detection_pct']['10 %'])} %</b> (biais × ou +)","4 zones, 15 jours hors calibrage"],
+["Même fraude, 25 compteurs muets sur 250","≥ 90 %",f"<b>{fr(R['detection_10_pct_avec_25_muets'])} %</b>","4 zones, 15 jours"],
 ["Fausses alertes","&lt; 5 %",f"<b>{fr(R['fausses_alertes_pct'])} %</b> des compteurs-jours","15 jours sans attaque"],
-["Latence ajoutée (95<sup>e</sup> centile)","&lt; 50 ms",f"<b>{fr(R['latence_ms']['p95'])} ms</b>","10 000 ordres, calcul seul, hors disque et réseau"]])}
-<p><b>Limite mesurée :</b> un biais de 5 % n'est détecté que dans {fr(R['detection_pct']['5 %'])} % des cas, car il crée un écart situé juste autour du seuil de l'équation (8).</p>
+["Latence ajoutée (95<sup>e</sup> centile)","&lt; 50 ms",f"<b>{fr(R['latence_ms']['p95'])} ms</b>","10 000 ordres, hors disque et réseau"]])}
+<p><b>Limite mesurée :</b> un biais de 5 % n'est détecté que dans {fr(R['detection_pct']['5 %'])} % des cas, car il crée un écart situé juste autour du seuil de l'équation (8), voire en dessous.</p>
 <div class="bloc"><h3>Nous avons attaqué notre propre passerelle</h3>
 <p>La première version ne comptait que les rafales par opérateur et par zone : une coupure toutes les 15 s passait sans alerte. Nous avons ajouté les plafonds de l'équation (5). Compteurs coupés :</p>
 <div class="duo">{barres("Attaque lente sur un quartier", R["lente"])}{barres("Rafale répartie sur 4 zones", R["repartie"])}</div></div>
 
-<h2>6. Déploiement envisagé, coût et limites</h2>
-{table(["Phase","Période","Contenu","Prérequis"], [["<b>A · Preuve de concept</b>","Déc. 2026","Démonstrateur simulé et isolé (<b>réalisé</b>)","Aucun"],["<b>B · Banc d'essai</b>","T1 – T2 2027","Compteurs et concentrateurs réels hors réseau ; adaptateur au protocole de la STEG","Convention STEG, avis de l'ANCS"],["<b>C · Pilote</b>","2027","Observation seule, puis blocage, sur une zone déjà équipée [11]","Clés gérées par la STEG, opérateurs formés"],["<b>D · Généralisation</b>","2027 – 2035","Redondance active-passive, supervision par le SOC","Intégration à la stratégie nationale [8]"]])}
-<p><b>Coût (estimation de l'équipe, à valider, aucun devis obtenu).</b> Adaptateur et intégration : 6 à 9 personnes-mois. Validation, audit et formation : 3 à 5 personnes-mois. Matériel : 2 serveurs standard et un coffre à clés (HSM). Aucune modification des compteurs. À titre de repère, l'AFD soutient le programme Smart Grid de la STEG à hauteur d'environ 120 millions d'euros [10][14].</p>
-<p><b>Limites assumées.</b></p>
-<ul><li>L'architecture et les protocoles réels de la STEG ne sont pas publics : l'adaptateur reste à développer.</li>
-<li>La source marocaine mesure des zones, pas des foyers : les seuils devront être recalibrés sur des données de la STEG.</li>
-<li>Avec un compte valide, un attaquant peut encore couper jusqu'à 40 compteurs par 24 h avant tout quorum.</li>
-<li>Remplacer le journal et son sceau par d'anciennes copies n'est révélé que par un reçu conservé ailleurs.</li>
-<li>Les messages réseau sont signés mais pas chiffrés (TLS à ajouter au pilote). Le CUSUM prévu en phase 1 pour les dérives lentes est écrit mais pas activé.</li></ul>
+<h2>6. Un déploiement qui respecte le réseau existant</h2>
+{table(["Phase","Période","Contenu","Prérequis"], [["<b>A&nbsp;·&nbsp;Démonstrateur</b>","Déc. 2026","Réseau simulé et isolé (<b>réalisé</b>)","Aucun"],["<b>B · Banc d'essai</b>","Début&nbsp;2027","Matériel réel hors réseau, adaptateur au protocole de la STEG","Accord STEG, avis ANCS"],["<b>C · Pilote</b>","2027","Observer (mode déjà écrit), alerter, puis protéger une zone équipée [11]","Clés STEG, équipe formée"],["<b>D&nbsp;·&nbsp;Généralisation</b>","2027‑2035","Redondance active-passive, supervision par le SOC","Stratégie nationale [8]"]])}
+<h3>Plus simple qu'il n'y paraît</h3>
+<p>Le Shield est un logiciel placé sur le chemin des <b>ordres</b>, pas sur celui du <b>courant</b>. On l'ajoute au réseau en service, par petites étapes.</p>
+{figure(10, deploiement(), "mise en service proposée. On passe à l'étape suivante seulement quand la précédente donne satisfaction.")}
+<ul><li><b>Rien à changer chez les abonnés.</b> Les compteurs posés restent en place, sans modification ni visite.</li>
+<li><b>Pas de coupure si le Shield s'arrête.</b> Le courant ne le traverse pas : les foyers restent alimentés. Seuls les ordres à distance attendent la reprise par le serveur de secours prévu.</li>
+<li><b>Retour en arrière facile.</b> Cesser de bloquer pour seulement signaler est un seul réglage, déjà écrit et testé.</li>
+<li><b>Un quartier d'abord.</b> Le pilote commence sur une zone, puis s'étend.</li></ul>
+<p><b>Ce qu'il reste à faire :</b> un adaptateur pour parler le langage des équipements de la STEG, à développer et à tester hors réseau avec elle. <b>Ordre de grandeur :</b> environ {dt(TOTAL, 10000)} dinars pour un pilote, soit le prix d'environ {dt(TOTAL / 180)} compteurs [18] ou {fr(round(100 * TOTAL / EUR / 120e6, 2))}&nbsp;% du prêt de l'AFD au programme [10][14]. C'est notre estimation, avant devis.</p>
+<p><b>Limites connues.</b> Les seuils devront être réglés sur des données tunisiennes. Un compte volé peut encore couper jusqu'à 40 compteurs en 24 h. Si la plupart des compteurs d'un quartier mentent, il faut vérifier sur place, car des compteurs honnêtes peuvent être désignés. Les échanges sont signés, mais pas encore chiffrés.</p>
 
 <h2>7. Innovation, impact et conformité</h2>
 <p><b>Trois défenses de natures différentes dans une seule passerelle</b> : cryptographie, comportement et physique. <b>Explicable</b> : des règles et des statistiques, justifiables devant un régulateur. <b>Protection des dépendances</b> : les charges vitales (santé, eau) exigent toujours deux personnes. <b>Souveraine</b> : logiciel local, sans cloud étranger, code propriété de l'équipe.</p>
-{table(["Objectif de développement durable","Contribution"], [["<b>ODD 7</b> · Énergie","Fiabilité du réseau, soutien à l'intégration des renouvelables"],["<b>ODD 9 et 11</b> · Infrastructures, villes durables","Défense conçue localement, continuité de service des quartiers"],["<b>ODD 3 et 6</b> · Santé, eau","Hôpitaux et stations de pompage sur la liste des charges critiques"],["<b>ODD 16</b> · Institutions efficaces","Journal vérifiable et rapport d'incident pour l'ANCS [7]"]])}
+<p><b>Objectifs de développement durable :</b> énergie fiable (ODD 7), infrastructures et villes résilientes (ODD 9 et 11), continuité de la santé et de l'eau (ODD 3 et 6), institutions efficaces grâce au journal vérifiable et au rapport pour l'ANCS (ODD 16) [7].</p>
 <p><b>Conformité :</b> problème tunisien sourcé ; cyberdéfense uniquement ; démonstrateur réalisé pendant la phase de développement ; environnement isolé, aucun test sur un système réel.</p>
 
 <h3>Sources</h3><div class="src">
@@ -163,7 +208,10 @@ Protéger le réseau électrique intelligent tunisien : une passerelle de défen
 [12] https://businessnews.com.tn/2026/07/20/jusqua-mille-coupures-delectricite-par-jour-affectant-les-stations-de-pompage/1410892/<br>
 [13] https://fr.allafrica.com/stories/202604250110.html<br>
 [14] https://www.afd.fr/fr/actualites/communique-de-presse/compteurs-electriques-intelligents-tunisie<br>
-[15] M. Bensalah, A. Hair, High-Resolution Load Dataset from Smart Meters Across Various Cities in Morocco, UCI, 2025, CC BY 4.0 : https://doi.org/10.24432/C5FC8R
+[15] M. Bensalah, A. Hair, High-Resolution Load Dataset from Smart Meters Across Various Cities in Morocco, UCI, 2025, CC BY 4.0 : https://doi.org/10.24432/C5FC8R<br>
+[16] https://en.wikipedia.org/wiki/2015_Ukraine_power_grid_hack<br>
+[17] https://krebsonsecurity.com/2012/04/fbi-smart-meter-hacks-likely-to-spread/<br>
+[18] Business News, 27 nov. 2026 : https://businessnews.com.tn/2026/11/27/steg-450-000-compteurs-intelligents-prevus-dici-2027-vers-la-fin-des-factures-estimatives/1431070/
 </div></body></html>"""
 
 (ICI / "rapport_final.html").write_text(html, encoding="utf-8")

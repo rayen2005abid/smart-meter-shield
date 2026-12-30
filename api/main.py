@@ -13,7 +13,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
 from pydantic import BaseModel, Field
@@ -24,6 +24,7 @@ from attacks import SCENARIOS, lancer
 from attacks.monde import construire_monde
 from audit.rapport import generer_rapport_html, generer_rapport_markdown
 from shield.config import Configuration
+from api.laboratoire import installer_laboratoire
 from api.demo import installer_demo, verifier_approbation, verifier_signature_plan
 from shield.events import Ordre
 from shield.terrain import LienTerrain
@@ -277,6 +278,7 @@ def create_app(
         return etat_systeme(ctx)
 
     surveillance = installer_demo(app, ctx, diffuser_etat)
+    installer_laboratoire(app, ctx.cfg)
 
     # --- flux en direct ----------------------------------------------------------------
     @app.websocket("/ws/evenements")
@@ -293,6 +295,14 @@ def create_app(
             pass
         finally:
             ctx.hub.desabonner(file)
+
+    @app.get("/plateforme", include_in_schema=False)
+    async def plateforme():
+        return RedirectResponse("/")
+
+    @app.get("/technique", include_in_schema=False)
+    async def technique():
+        return RedirectResponse("/technique.html")
 
     # Tableau de bord compilé (npm run build) : servi par la même application, un seul processus.
     dist = Path(__file__).resolve().parent.parent / "dashboard" / "dist"

@@ -22,6 +22,7 @@ export type Raison =
   | "compteur_inconnu"
   | "zone_incoherente"
   | "rafale_detectee"
+  | "limite_cumulee"
   | "site_critique_quorum"
   | "quorum_atteint"
   | "quorum_refuse"
@@ -38,11 +39,11 @@ export type Raison =
   | "terrain_injoignable"
   | "plan_propose"
   | "plan_signe"
-  | "limite_cumulee"
   | "concentrateur_fige"
   | "concentrateur_en_quarantaine"
   | "changement_etat"
-  | "protection_desactivee";
+  | "protection_desactivee"
+  | "observation";
 
 export interface Evenement {
   id: Id;

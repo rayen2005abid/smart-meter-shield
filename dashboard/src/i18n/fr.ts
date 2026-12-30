@@ -2,7 +2,7 @@
 export const fr = {
   appNomArabe: "درع العدّاد الذكي",
   entete: {
-    defi: "Critical Infrastructure Defense Challenge 2027 · SUP'COM",
+    defi: "Critical Infrastructure Defense Challenge 2027, SUP'COM",
     isole: "Environnement isolé",
     synthetique: "Courbes de consommation réelles (Laâyoune, Maroc). Réseau, foyers et attaques simulés.",
     zones: "Quatre zones pilotes inspirées du déploiement de la STEG.",

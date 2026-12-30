@@ -62,6 +62,7 @@ class Raison(str, Enum):
     CONCENTRATEUR_EN_QUARANTAINE = "concentrateur_en_quarantaine"
     CHANGEMENT_ETAT = "changement_etat"
     PROTECTION_DESACTIVEE = "protection_desactivee"
+    OBSERVATION = "observation"
 
 
 LIBELLES_RAISON: dict[Raison, str] = {
@@ -93,6 +94,7 @@ LIBELLES_RAISON: dict[Raison, str] = {
     Raison.CONCENTRATEUR_FIGE: "Concentrateur aux mesures figées",
     Raison.CONCENTRATEUR_EN_QUARANTAINE: "Concentrateur placé en quarantaine",
     Raison.CHANGEMENT_ETAT: "Changement d'état de la réponse",
+    Raison.OBSERVATION: "Mode observation : anomalie signalée, ordre transmis",
     Raison.PROTECTION_DESACTIVEE: "Protection désactivée (démonstration « sans Shield »)",
 }
 

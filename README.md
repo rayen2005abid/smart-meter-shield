@@ -32,6 +32,22 @@ curl -X POST http://127.0.0.1:8000/api/scenarios/S3/lancer -H "Content-Type: app
 
 Flux d'événements en direct : WebSocket `ws://127.0.0.1:8000/ws/evenements`.
 
+## Plateforme
+
+`.\demo.ps1` puis `http://127.0.0.1:8000`. Quatre pages :
+
+- **Supervision** : ville 3D de 1 000 compteurs, consommation, alertes, ordres à approuver. Les exercices agissent sur le
+  réseau simulé supervisé.
+- **Laboratoire d'attaques** : cas connus ou attaque sur mesure, jouée sur des copies jetables du réseau
+  (`api/laboratoire.py`). Trois chapitres : l'attaque (sans et avec Shield), le trajet des ordres dans le système, puis la
+  suite (alerte, accord de deux personnes, journal, rapport). Les valeurs affichées sont celles de la passerelle.
+  Le mode « Observer » signale tout sans rien bloquer.
+- **Consommation** : origine des données, courbes de la ville, des quartiers et de chaque compteur.
+- **Résultats** : gains, objectifs mesurés, limites connues et plan de déploiement.
+
+« Sans Shield » suppose un réseau qui exécute tout ordre reçu. L'effet d'une oscillation sur la stabilité du réseau n'est
+pas simulé. L'ancienne interface détaillée reste disponible à l'adresse `/technique`.
+
 ## Démonstration
 
 Quatre vues : réseau en direct, attaque en détail, architecture, gains et résultats.

@@ -25,7 +25,7 @@ export function PlansPanel({ systeme, topologie, proposer, approuver }: Props) {
       <form className="flex items-end gap-1.5" onSubmit={(e) => { e.preventDefault(); proposer(cibles, heures); }}>
         <label className="flex-1 text-[13px]">{fr.plans.zone}
           <select value={zone} onChange={(e) => setZone(e.target.value)} className={champ}>
-            {topologie.zones.map((z) => <option key={z}>{z}</option>)}
+            {topologie.zones.map((z) => <option key={z} value={z}>{fr.carte.zones[Number(z.split("-")[1])] ?? z}</option>)}
           </select>
         </label>
         <label className="w-20 text-[13px]">{fr.plans.nombre}
@@ -42,7 +42,7 @@ export function PlansPanel({ systeme, topologie, proposer, approuver }: Props) {
             <p className="flex justify-between font-medium">
               <span>{p.nb_compteurs} compteurs, {fr.nombre.format(p.duree_ms / 3_600_000)} h</span>
               <span className={p.actif ? "text-normal" : "text-alerte"}>
-                {p.actif ? `${fr.plans.actif} · ${p.nb_faits} coupés` : `${fr.plans.attente} · ${p.approbations.length} ${fr.quorum.sur} ${systeme.quorum_requis}`}
+                {p.actif ? `${fr.plans.actif}, ${p.nb_faits} coupés` : `${fr.plans.attente}, ${p.approbations.length} ${fr.quorum.sur} ${systeme.quorum_requis}`}
               </span>
             </p>
             {!p.actif && systeme.approbateurs.map((a, i) => (

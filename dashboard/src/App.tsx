@@ -12,12 +12,6 @@ import { VueArchitecture, VueAttaque, VueGains } from "./components/Vues";
 import { useSysteme } from "./state/store";
 import { COULEUR_ETAT_NUIT } from "./lib/couleurs";
 
-/** Étoile à huit branches (khatem), emblème du motif tunisien. */
-const KHATEM = (() => {
-  const pts: string[] = [];
-  for (let i = 0; i < 16; i++) { const r = i % 2 === 0 ? 8.5 : 6.1, a = (i * Math.PI) / 8 - Math.PI / 2; pts.push(`${(20 + r * Math.cos(a) + 0).toFixed(2)} ${(19 + r * Math.sin(a)).toFixed(2)}`); }
-  return "M" + pts.join(" L") + " Z";
-})();
 import { fr, formaterTemps } from "./i18n/fr";
 
 export default function App() {
@@ -35,17 +29,14 @@ export default function App() {
     return () => window.removeEventListener("keydown", touche);
   }, [comparaison]);
 
-  const couleur = systeme ? COULEUR_ETAT_NUIT[systeme.reponse.etat] : "#5fd6a4";
+  const couleur = systeme ? COULEUR_ETAT_NUIT[systeme.reponse.etat] : "#35d6c8";
 
   return (
     <div className="flex min-h-full flex-col lg:h-full">
-      <header className="sur-marine zellige border-b-[3px] border-or bg-marine px-5 py-3 text-white">
+      <header className="sur-marine bg-marine px-5 py-3 text-white">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
           <div className="flex items-center gap-3.5">
-            <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden>
-              <path d="M20 2 L34 7.5 V19 C34 27.5 28 34.5 20 38 C12 34.5 6 27.5 6 19 V7.5 Z" fill="#4e3a85" stroke={couleur} strokeWidth="2.2" />
-              <path d={KHATEM} fill="#ffd66b" />
-            </svg>
+            <svg height="34" viewBox="0 0 24 28" aria-hidden><path d="M12 1 22 5v8c0 7-4.5 11.5-10 14C6.5 24.5 2 20 2 13V5z" fill={couleur} /><path d="M13.5 7 8 15h3.5L10.5 21 16 13h-3.5z" fill="#101b36" /></svg>
             <div>
               {!presentation && <p className="text-[13px] font-bold leading-tight text-or-doux">{fr.entete.defi}</p>}
               <h1 className="titre flex flex-wrap items-baseline gap-x-3 text-[22px] font-bold leading-tight">
@@ -58,12 +49,12 @@ export default function App() {
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {systeme && <p className="text-sm text-white/75">{fr.horloge} <span className="font-bold tabular-nums text-white">{formaterTemps(systeme.horloge_ms)}</span></p>}
             <p className="flex items-center gap-1.5 text-sm text-white/75" role="status">
-              <span className={`h-2 w-2 rounded-full ${etat.connecte ? "" : "respiration"}`} style={{ background: etat.connecte ? "#5fd6a4" : "#ff9340" }} />
+              <span className={`h-2 w-2 rounded-full ${etat.connecte ? "" : "respiration"}`} style={{ background: etat.connecte ? "#35d6c8" : "#ffa23a" }} />
               {etat.connecte ? fr.connexion.connecte : fr.connexion.deconnecte}
             </p>
             {systeme?.terrain && (
               <p className="flex items-center gap-1.5 text-sm text-white/75" role="status">
-                <span className="h-2 w-2 rounded-full" style={{ background: systeme.terrain.relie ? "#5fd6a4" : "#ff5a6a" }} />
+                <span className="h-2 w-2 rounded-full" style={{ background: systeme.terrain.relie ? "#35d6c8" : "#ff5a4d" }} />
                 {systeme.terrain.relie ? fr.terrain.relie : fr.terrain.coupe}
               </p>
             )}
@@ -85,11 +76,12 @@ export default function App() {
         </p>
       )}
 
-      <nav aria-label="Vues" className="flex flex-wrap gap-2 border-b border-filet bg-surface px-5 py-2">
-        {[["reseau", "🏘️ Réseau en direct"], ["attaque", "🔍 Attaque en détail"], ["architecture", "🧩 Architecture"], ["gains", "✨ Gains et résultats"]].map(([id, nom]) => (
+      <nav aria-label="Vues" className="flex flex-wrap gap-x-1 border-b border-filet bg-surface px-3">
+        {[["reseau", "Réseau en direct"], ["attaque", "Contrôle d'un ordre"], ["architecture", "Architecture"], ["gains", "Gains et résultats"]].map(([id, nom]) => (
           <button key={id} type="button" aria-current={vue === id ? "page" : undefined} onClick={() => { setVue(id); window.location.hash = id; }}
-            className={`rounded-full px-4 py-1.5 text-sm font-bold transition-colors ${vue === id ? "bg-bleu text-white" : "bg-bleu-doux text-bleu hover:brightness-95"}`}>{nom}</button>
+            className={`border-b-4 px-3 pb-1.5 pt-2.5 font-bold ${vue === id ? "border-or" : "border-transparent text-doux hover:text-encre"}`}>{nom}</button>
         ))}
+        <a href="/" className="ml-auto self-center px-2 text-bleu underline underline-offset-3">Retour à la plateforme</a>
       </nav>
 
       {etat.erreur && (
@@ -105,10 +97,10 @@ export default function App() {
       <main hidden={vue !== "reseau"} style={vue !== "reseau" ? { display: "none" } : undefined} className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px]">
         <div className="flex min-h-0 flex-col">
           <h2 className="sr-only">{fr.carte.titre}</h2>
-          <div className="sur-marine zellige flex min-h-0 flex-1 flex-col bg-marine text-white">
+          <div className="sur-marine flex min-h-0 flex-1 flex-col bg-marine text-white">
             {systeme && (
               <p className="titre flex flex-wrap items-baseline gap-x-3 px-5 pt-3 leading-none">
-                <span className="text-5xl font-bold tabular-nums" style={{ color: systeme.compteurs_coupes > 0 ? "#ff6b78" : "#ffd66b" }}>
+                <span className="text-5xl font-bold tabular-nums" style={{ color: systeme.compteurs_coupes > 0 ? "#ff9a90" : "#ffc65c" }}>
                   {fr.nombre.format(systeme.compteurs_total - systeme.compteurs_coupes)}
                 </span>
                 <span className="text-base font-normal text-white/80">sur {fr.nombre.format(systeme.compteurs_total)} compteurs alimentés</span>
@@ -126,8 +118,8 @@ export default function App() {
             <ul className="flex flex-wrap gap-x-5 gap-y-1 px-5 pb-3 text-sm text-white/80">
               <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 bg-or-doux" />{fr.carte.legendeAllume}</li>
               <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 border border-white/30 bg-eteint" />{fr.carte.legendeEteint}</li>
-              <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-[#ff9340]" />{fr.carte.legendeGel}</li>
-              <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-[#ff5a6a]" />{fr.carte.legendeRejet}</li>
+              <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-[#ffa23a]" />{fr.carte.legendeGel}</li>
+              <li className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full border-2 border-[#ff5a4d]" />{fr.carte.legendeRejet}</li>
             </ul>
           </div>
           {!presentation && (

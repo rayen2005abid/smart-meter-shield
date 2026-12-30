@@ -35,7 +35,7 @@ export function JournalMetriques({ systeme, metriques }: { systeme: EtatSysteme;
           {fr.journal.controlerRecu}
           <input type="file" accept="application/json,.json" className="sr-only" onChange={(e) => { controler(e.target.files?.[0]); e.target.value = ""; }} />
         </label>
-        <span aria-live="polite" className="text-sm font-medium" style={{ color: verif ? (verif.valide ? "#1f8a5b" : "#d7001a") : undefined }}>
+        <span aria-live="polite" className="text-sm font-medium" style={{ color: verif ? (verif.valide ? "#0b766f" : "#c02f21") : undefined }}>
           {verif ? (verif.valide ? fr.journal.intact : verif.message) : ""}
         </span>
       </div>

@@ -40,7 +40,8 @@
         "concentrateur_fige",
         "concentrateur_en_quarantaine",
         "changement_etat",
-        "protection_desactivee"
+        "protection_desactivee",
+        "observation"
       ],
       "title": "Raison",
       "type": "string"

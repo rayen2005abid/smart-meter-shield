@@ -264,3 +264,23 @@ def graphe_bilan(d):
     c += texte(l - 14, y(-8.6), "Mesures honnêtes, dans la zone tolérée (± 5 %)", 10.5, SARCELLE, True, "end")
     c += "".join(texte(x(q * 4 if q < 24 else 95), h - 15, f"{q} h", 9.5, GRIS) for q in (0, 6, 12, 18, 24))
     return svg(l, h, c, "Écart du bilan d'énergie : normal et falsifié")
+
+
+def deploiement():
+    """Trois étapes de mise en service : observer, alerter, protéger."""
+    c = ""
+    for k, (titre, effet, detail) in enumerate((
+            ("1. Observer", "Le réseau ne change pas", "Le Shield lit une copie des ordres."),
+            ("2. Alerter", "Aucun ordre bloqué", "Tout passe, les anomalies sont signalées."),
+            ("3. Protéger", "Seul le suspect attend", "Le trafic normal continue."))):
+        x = 6 + k * 254
+        c += f'<rect x="{x}" y="4" width="240" height="196" rx="11" fill="#f8fafc" stroke="#d5dee6"/>' + texte(x + 14, 28, titre, 17, MARINE, True, "start")
+        c += noeud(x + 8, 44, 58, 40, "Centre") + noeud(x + 174, 44, 58, 40, "Relais")
+        if k == 0:
+            c += lien([(x + 66, 64), (x + 174, 64)]) + lien([(x + 120, 64), (x + 120, 106)], "b", True) + texte(x + 128, 90, "copie", 12, "#1971c2", ancre="start")
+            c += noeud(x + 80, 108, 80, 34, "Shield", role="logique")
+        else:
+            c += noeud(x + 94, 40, 52, 48, "Shield", role="logique", taille=13) + lien([(x + 66, 64), (x + 94, 64)]) + lien([(x + 146, 64), (x + 174, 64)])
+            c += lien([(x + 120, 88), (x + 120, 106)], "o") + noeud(x + 45, 108, 150, 34, "Alerte" if k == 1 else "Accord de 2 personnes", role="humain", taille=13)
+        c += texte(x + 120, 167, effet, 15, VERT, True) + texte(x + 120, 186, detail, 12, GRIS)
+    return svg(760, 204, c, "Mise en service en trois étapes : observer, alerter, protéger")

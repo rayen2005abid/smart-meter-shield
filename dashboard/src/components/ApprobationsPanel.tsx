@@ -58,7 +58,7 @@ export function ApprobationsPanel({ systeme, approuver, refuser, avancer }: Prop
                     <div className="flex shrink-0 items-center gap-1 whitespace-nowrap" aria-label={`${d.approbations.length} ${fr.quorum.sur} ${requis} approbations`}>
                       {Array.from({ length: requis }).map((_, i) => (
                         <span key={i} className="h-2.5 w-2.5 rounded-full border border-normal"
-                          style={{ background: i < d.approbations.length ? "#1f8a5b" : "transparent" }} />
+                          style={{ background: i < d.approbations.length ? "#0b766f" : "transparent" }} />
                       ))}
                       <span className="ml-1 text-sm tabular-nums">{d.approbations.length} {fr.quorum.sur} {requis}</span>
                     </div>

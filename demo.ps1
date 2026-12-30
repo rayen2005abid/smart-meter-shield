@@ -3,7 +3,7 @@
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-if (-not (Test-Path "dashboard\dist\index.html")) {
+if (-not (Test-Path "dashboard\dist\technique.html")) {
     Write-Host "Compilation du tableau de bord..."
     Push-Location dashboard
     npm install --no-audit --no-fund
@@ -12,5 +12,6 @@ if (-not (Test-Path "dashboard\dist\index.html")) {
 }
 
 $env:SMS_MODE_DEMO = "1"
-Write-Host "Tableau de bord : http://127.0.0.1:8000  (Ctrl+C pour arrêter)"
+Write-Host "Plateforme : http://127.0.0.1:8000  (Ctrl+C pour arrêter)"
+Write-Host "Vue technique : http://127.0.0.1:8000/technique"
 & .\.venv\Scripts\python.exe -m api
