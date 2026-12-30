@@ -342,7 +342,7 @@ def test_detecteur_d_architecture_fonctionne():
 
 def test_seule_la_passerelle_touche_le_reseau():
     fautifs = {}
-    for dossier in ("control", "attacks", "api", "audit", "bench", "shield", "sim"):
+    for dossier in ("control", "attacks", "api", "audit", "bench", "shield", "sim", "terrain"):
         for f in (RACINE / dossier).rglob("*.py"):
             rel = f.relative_to(RACINE)
             if rel in AUTORISES:

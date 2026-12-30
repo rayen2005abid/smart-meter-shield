@@ -25,6 +25,18 @@ def hkdf_sha256(cle_maitre: bytes, info: bytes, longueur: int = 32, sel: bytes =
     return sortie[:longueur]
 
 
+class ClesOperateur:
+    """Clés d'un seul opérateur, une par zone : ce que possède son poste, sans la clé maître."""
+
+    def __init__(self, operateur: str, cles: Mapping[str, bytes]) -> None:
+        self.operateur, self.__cles = operateur, dict(cles)
+
+    def cle_pour(self, operateur: str, zone: str) -> bytes:
+        if operateur != self.operateur or zone not in self.__cles:
+            raise ValueError(f"aucune clé pour {operateur} dans {zone}")
+        return self.__cles[zone]
+
+
 class GestionnaireCles:
     def __init__(self, cle_maitre: bytes) -> None:
         if len(cle_maitre) < 16:

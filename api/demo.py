@@ -31,6 +31,23 @@ def signer_approbation(code: str, demande_id: str, action: str, compteur: str, c
     return hmac.new(code.encode(), message, hashlib.sha256).hexdigest()
 
 
+def signer_plan(code: str, plan_id: str, empreinte: str) -> str:
+    return hmac.new(code.encode(), f"{plan_id}|plan|{empreinte}".encode(), hashlib.sha256).hexdigest()
+
+
+def _refuser_si_differente(attendue: str, signature: str) -> None:
+    if not hmac.compare_digest(attendue.encode(), signature.encode()):
+        raise ErreurApi(403, "signature_approbation_invalide",
+                        "Signature d'approbation invalide : code de l'approbateur incorrect.")
+
+
+def verifier_signature_plan(ctx, plan_id: str, approbateur: str, signature: str) -> None:
+    plan = ctx.systeme.passerelle.etat_plans.plans.get(plan_id)
+    if plan is not None:  # sinon la passerelle renvoie l'erreur adaptée
+        code = code_approbateur(ctx.cle_maitre, approbateur)
+        _refuser_si_differente(signer_plan(code, plan_id, plan.empreinte), signature)
+
+
 def verifier_approbation(ctx, demande_id: str, action: str, approbateur: str, signature: str) -> None:
     demandes = {d.id: d for d in ctx.systeme.passerelle.demandes_ouvertes()}
     d = demandes.get(demande_id)
@@ -39,9 +56,7 @@ def verifier_approbation(ctx, demande_id: str, action: str, approbateur: str, si
         return  # la passerelle renvoie l'erreur adaptée
     attendue = signer_approbation(code_approbateur(ctx.cle_maitre, approbateur), demande_id, action,
                                   d.ordre.compteur_id, d.ordre.commande.value)
-    if not hmac.compare_digest(attendue.encode(), signature.encode()):
-        raise ErreurApi(403, "signature_approbation_invalide",
-                        "Signature d'approbation invalide : code de l'approbateur incorrect.")
+    _refuser_si_differente(attendue, signature)
 
 
 # --- inspecteur : un ordre réel, rejoué sur un système isolé ----------------------------

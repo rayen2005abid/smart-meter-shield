@@ -47,7 +47,13 @@ class ConfigMasse(_Base):
     nb_approbateurs: int = Field(3, ge=1)
     # Limites cumulées : arrêtent l'attaque lente ou répartie entre zones et opérateurs.
     max_coupures_fenetre: int = Field(20, ge=1)   # coupures, tous opérateurs et zones confondus
-    max_compteurs_coupes: int = Field(40, ge=1)   # compteurs coupés sans quorum (4 % du parc)
+    max_compteurs_coupes: int = Field(40, ge=1)   # compteurs coupés sans quorum (4 % du parc)...
+    fenetre_cumul_ms: int = Field(86_400_000, gt=0)  # ... sur 24 heures glissantes
+    # Plans de travaux approuvés à l'avance par le quorum.
+    max_compteurs_plan: int = Field(200, ge=1)
+    duree_max_plan_ms: int = Field(86_400_000, gt=0)
+    expiration_plan_ms: int = Field(600_000, gt=0)
+    max_plans: int = Field(20, ge=1)
 
     @model_validator(mode="after")
     def _quorum_coherent(self) -> "ConfigMasse":

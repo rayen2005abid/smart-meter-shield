@@ -72,6 +72,17 @@ export const fr = {
     cible: "Cible",
     motif: "Motif",
   },
+  plans: {
+    titre: "Plans de travaux",
+    aide: "Coupures nombreuses mais légitimes : approuvées une seule fois, à l'avance, par deux personnes.",
+    zone: "Zone",
+    nombre: "Compteurs",
+    heures: "Heures",
+    proposer: "Proposer",
+    actif: "Approuvé",
+    attente: "En attente",
+  },
+  terrain: { relie: "Concentrateurs reliés", coupe: "Concentrateurs injoignables" },
   flux: {
     titre: "Journal des décisions",
     vide: "En attente d'événements. Lancez une attaque ou laissez passer le trafic normal.",
@@ -152,6 +163,7 @@ export const libellesRaisonGel: Record<string, string> = {
   site_critique_quorum: "Site critique : l'approbation de deux personnes est exigée",
   rafale_detectee: "Rafale d'ordres anormale",
   confinement_quorum_requis: "Confinement : approbation exigée",
+  limite_cumulee: "Limite de coupures sans approbation atteinte",
 };
 
 export const libellesVerification: Record<string, string> = {

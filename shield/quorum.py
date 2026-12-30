@@ -5,6 +5,7 @@ un délai de rétractation pendant lequel un refus peut encore l'annuler.
 """
 from __future__ import annotations
 
+import secrets
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -78,7 +79,9 @@ def creer_demande(
 ) -> tuple[EtatQuorum, Demande]:
     etat.compteur_id += 1
     d = Demande(
-        id=f"dem-{etat.compteur_id:05d}",
+        # Suffixe aléatoire : une approbation signée ne vaut que pour cette demande, même après
+        # une réinitialisation ou un redémarrage.
+        id=f"dem-{etat.compteur_id:05d}-{secrets.token_hex(4)}",
         ordre=ordre,
         raison_gel=raison,
         creee_ms=maintenant_ms,

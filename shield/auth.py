@@ -17,9 +17,11 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import json
 import struct
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
+from pathlib import Path
 
 from shield.config import ConfigAuth
 from shield.events import Commande, Ordre, Raison
@@ -82,12 +84,62 @@ def signer(
     )
 
 
-@dataclass
 class EtatAuth:
-    """Nonces déjà vus, bornés en taille et purgés à expiration."""
+    """Nonces déjà vus, bornés en taille et purgés à expiration.
 
-    expirations: dict[tuple[str, str], int] = field(default_factory=dict)
-    file: deque[tuple[int, tuple[str, str]]] = field(default_factory=deque)
+    Avec un `chemin`, chaque nonce est écrit sur disque AVANT que l'ordre soit accepté : un ordre
+    déjà exécuté reste refusé après un redémarrage. Si l'écriture échoue, l'ordre ne passe pas.
+    """
+
+    COMPACTAGE = 10_000
+
+    def __init__(self, chemin: str | Path | None = None) -> None:
+        self.expirations: dict[tuple[str, str], int] = {}
+        self.file: deque[tuple[int, tuple[str, str]]] = deque()
+        self._chemin = Path(chemin) if chemin else None
+        self._flux = None
+        self._lignes = 0
+        if self._chemin and self._chemin.exists():
+            lus = []
+            lignes = self._chemin.read_text(encoding="utf-8").splitlines()
+            for i, ligne in enumerate(lignes):
+                try:
+                    exp, cle, nonce = json.loads(ligne)
+                    lus.append((int(exp), (cle, nonce)))
+                except ValueError as exc:
+                    if i == len(lignes) - 1:
+                        break  # arrêt brutal pendant l'écriture : cet ordre n'a pas été accepté
+                    raise ValueError(f"Registre des nonces illisible (ligne {i + 1})") from exc
+            for exp, cle in sorted(lus):
+                self.expirations[cle] = exp
+                self.file.append((exp, cle))
+            self._reecrire()
+
+    def _reecrire(self) -> None:
+        self.fermer()
+        provisoire = self._chemin.with_name(self._chemin.name + ".tmp")
+        provisoire.write_text("".join(json.dumps([e, *c]) + "\n" for c, e in self.expirations.items()),
+                              encoding="utf-8", newline="\n")
+        provisoire.replace(self._chemin)
+        self._lignes = len(self.expirations)
+
+    def ajouter(self, cle: tuple[str, str], expiration: int) -> None:
+        if self._chemin:
+            if self._lignes >= self.COMPACTAGE and self._lignes > 2 * len(self.expirations):
+                self._reecrire()
+            if self._flux is None:
+                self._chemin.parent.mkdir(parents=True, exist_ok=True)
+                self._flux = self._chemin.open("a", encoding="utf-8", newline="\n")
+            self._flux.write(json.dumps([expiration, *cle]) + "\n")
+            self._flux.flush()
+            self._lignes += 1
+        self.expirations[cle] = expiration
+        self.file.append((expiration, cle))
+
+    def fermer(self) -> None:
+        if self._flux:
+            self._flux.close()
+            self._flux = None
 
     def purger(self, maintenant_ms: int) -> None:
         while self.file and self.file[0][0] < maintenant_ms:
@@ -143,6 +195,5 @@ def verifier(
     if len(etat) >= cfg.max_nonces:
         return etat, Verdict(False, Raison.STOCK_NONCES_SATURE)
     expiration = ordre.horodatage_ms + cfg.fenetre_validite_ms
-    etat.expirations[cle_nonce] = expiration
-    etat.file.append((expiration, cle_nonce))
+    etat.ajouter(cle_nonce, expiration)
     return etat, Verdict(True, Raison.ORDRE_VALIDE)

@@ -15,8 +15,8 @@ export function Panel({ titre, droite, children, className = "", id }: {
   );
 }
 
-export function Bouton({ children, onClick, disabled, variante = "base", className = "", titre, ...rest }: {
-  children: ReactNode; onClick?: () => void; disabled?: boolean; titre?: string;
+export function Bouton({ children, onClick, disabled, variante = "base", className = "", titre, type = "button", ...rest }: {
+  children: ReactNode; onClick?: () => void; disabled?: boolean; titre?: string; type?: "button" | "submit";
   variante?: "base" | "principal" | "discret" | "marine"; className?: string; "aria-pressed"?: boolean;
 }) {
   const styles = {
@@ -26,7 +26,7 @@ export function Bouton({ children, onClick, disabled, variante = "base", classNa
     marine: "border border-white/30 bg-white/5 text-white hover:bg-white/15",
   }[variante];
   return (
-    <button type="button" onClick={onClick} disabled={disabled} title={titre}
+    <button type={type} onClick={onClick} disabled={disabled} title={titre}
       className={`rounded-champ px-3 py-1.5 text-sm font-semibold transition-colors disabled:opacity-40 ${styles} ${className}`}
       {...rest}>{children}</button>
   );

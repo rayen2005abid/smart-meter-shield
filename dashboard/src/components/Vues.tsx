@@ -137,13 +137,13 @@ export function VueArchitecture() {
     <Page>
       <Carte titre="🧩 Où se place Smart Meter Shield">
         <div className="flex flex-col items-stretch gap-2 lg:flex-row">
-          <Bloc emoji="🖥️" titre="Centre de contrôle" texte="Signe chaque ordre (HMAC-SHA256)" statut="Simulé" />
-          <Fleche texte="API signée" />
+          <Bloc emoji="🖥️" titre="Centre de contrôle" texte="Programme séparé : signe chaque ordre (HMAC-SHA256)" statut="Simulé" />
+          <Fleche texte="POST /api/ordres, signé" />
           <Bloc emoji="🛡️" titre="Smart Meter Shield" texte="Authenticité, rythme, physique, quorum, journal chaîné" statut="Réalisé" fort />
-          <Fleche texte="liaison unique" />
+          <Fleche texte="lien HTTP signé" />
           <Bloc emoji="🔌" titre="Adaptateur" texte="Traduit vers le protocole du réseau, par exemple DLMS/COSEM (à confirmer avec la STEG)" statut="Prévu (pilote)" />
           <Fleche texte="" />
-          <Bloc emoji="📡" titre="Concentrateurs" texte="12 concentrateurs" statut="Simulé" />
+          <Bloc emoji="📡" titre="Concentrateurs" texte="Programme séparé : 12 concentrateurs" statut="Simulé" />
           <Fleche texte="" />
           <Bloc emoji="🏠" titre="Compteurs" texte="1 000 compteurs, non modifiés" statut="Simulé" />
         </div>
@@ -151,7 +151,7 @@ export function VueArchitecture() {
       <Carte titre="🔐 Les trois niveaux">
         <div className="grid gap-3 md:grid-cols-3">
           {[["1 · Qui parle ?", "HMAC-SHA256, clé par opérateur et zone (HKDF), nonce unique, fenêtre de 30 s", "Protéger"],
-            ["2 · Que demande-t-il, à quel rythme ?", "Seuil λ + 3√λ, 20 coupures max en 10 s, 40 compteurs coupés max sans quorum signé 2 sur 3", "Répondre"],
+            ["2 · Que demande-t-il, à quel rythme ?", "Seuil λ + 3√λ, 20 coupures max en 10 s, 40 compteurs coupés max en 24 h sans quorum signé 2 sur 3 ; plans de travaux approuvés à l'avance", "Répondre"],
             ["3 · La physique est-elle respectée ?", "Bilan d'énergie, score z robuste, concentrateur figé, automate à 4 états", "Détecter"]].map(([t, d, v]) => (
             <div key={t} className="rounded-2xl bg-surface-haut p-4">
               <p className="titre font-semibold">{t}</p><p className="text-sm">{d}</p><p className="mt-2 text-xs font-bold text-turquoise">{v}</p>

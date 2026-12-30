@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import statistics
+import struct
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Query, WebSocket, WebSocketDisconnect
@@ -23,7 +24,9 @@ from attacks import SCENARIOS, lancer
 from attacks.monde import construire_monde
 from audit.rapport import generer_rapport_html, generer_rapport_markdown
 from shield.config import Configuration
-from api.demo import installer_demo, verifier_approbation
+from api.demo import installer_demo, verifier_approbation, verifier_signature_plan
+from shield.events import Ordre
+from shield.terrain import LienTerrain
 
 
 class CorpsScenario(BaseModel):
@@ -34,6 +37,12 @@ class CorpsScenario(BaseModel):
 class CorpsApprobation(BaseModel):
     approbateur: str = Field(min_length=1)
     signature: str = Field(min_length=64, max_length=64)
+
+
+class CorpsPlan(BaseModel):
+    compteurs: list[str] = Field(min_length=1, max_length=1000)
+    duree_ms: int = Field(gt=0, le=86_400_000)
+    operateur: str = Field("op-1", min_length=1, max_length=64)
 
 
 class CorpsRecu(BaseModel):
@@ -61,8 +70,9 @@ def create_app(
     cle_maitre: bytes | None = None,
     mode_demo: bool | None = None,
     prechauffer: bool = False,
+    lien: LienTerrain | None = None,
 ) -> FastAPI:
-    ctx = creer_contexte(cfg, chemin_journal, cle_maitre, mode_demo)
+    ctx = creer_contexte(cfg, chemin_journal, cle_maitre, mode_demo, lien)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI):
@@ -75,7 +85,7 @@ def create_app(
         yield
         if suivi:
             suivi.cancel()
-        ctx.journal.fermer()
+        ctx.fermer()
         if tache:
             tache.cancel()
 
@@ -198,6 +208,36 @@ def create_app(
         ctx.hub.publier({"type": "scenario_fin", "donnees": res.resume()})
         diffuser_etat()
         return res.resume()
+
+    @app.get("/api/heure")
+    async def heure():
+        """Heure de référence pour signer un ordre envoyé par le réseau."""
+        ctx.synchroniser_temps()
+        return {"horloge_ms": ctx.systeme.horloge.maintenant()}
+
+    @app.post("/api/ordres")
+    async def recevoir_ordre(ordre: Ordre):
+        """Entrée réseau des ordres : c'est la signature de l'ordre qui authentifie l'émetteur."""
+        ctx.synchroniser_temps()
+        try:
+            evt = ctx.systeme.passerelle.traiter_ordre(ordre)
+        except (ValueError, struct.error) as exc:  # champ impossible à sérialiser
+            raise ErreurApi(422, "ordre_invalide", "L'ordre est mal formé.") from exc
+        diffuser_etat()
+        return serialiser_evenement(evt)
+
+    @app.post("/api/plans")
+    async def proposer_plan(corps: CorpsPlan):
+        plan = ctx.systeme.passerelle.proposer_plan(corps.operateur, corps.compteurs, corps.duree_ms)
+        diffuser_etat()
+        return plan.resume()
+
+    @app.post("/api/plans/{plan_id}/approuver")
+    async def approuver_plan(plan_id: str, corps: CorpsApprobation):
+        verifier_signature_plan(ctx, plan_id, corps.approbateur, corps.signature)
+        plan = ctx.systeme.passerelle.approuver_plan(plan_id, corps.approbateur)
+        diffuser_etat()
+        return plan.resume()
 
     @app.post("/api/approbations/{demande_id}/approuver")
     async def approuver(demande_id: str, corps: CorpsApprobation):

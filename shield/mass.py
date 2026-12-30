@@ -28,7 +28,8 @@ class EtatMasse:
     lambdas: dict[Cle, float] = field(default_factory=dict)
     figee: bool = False
     coupures_recentes: deque[int] = field(default_factory=deque)
-    compteurs_coupes: set[str] = field(default_factory=set)
+    # Compteurs réellement coupés sans quorum ni plan -> instant de la coupure.
+    compteurs_coupes: dict[str, int] = field(default_factory=dict)
 
 @dataclass(frozen=True)
 class VerdictMasse:
@@ -76,8 +77,12 @@ def evaluer(
     cfg: ConfigMasse,
     maintenant_ms: int,
     site_critique: bool,
+    planifie: bool = False,
 ) -> tuple[EtatMasse, VerdictMasse]:
-    """Décide si un ordre peut passer. Ne modifie jamais λ (référence figée)."""
+    """Décide si un ordre peut passer. Ne modifie jamais λ (référence figée).
+
+    `planifie` : coupure prévue par un plan de travaux approuvé, hors limite de compteurs coupés.
+    """
     if not ordre.sensible:
         return etat, VerdictMasse(True)
 
@@ -103,17 +108,27 @@ def evaluer(
         while recentes and recentes[0] <= debut:
             recentes.popleft()
         recentes.append(maintenant_ms)
-        total = len(etat.compteurs_coupes | {ordre.compteur_id})
+        ancien = maintenant_ms - cfg.fenetre_cumul_ms
+        for cid in [c for c, t in etat.compteurs_coupes.items() if t <= ancien]:
+            del etat.compteurs_coupes[cid]
+        total = 0 if planifie else len(etat.compteurs_coupes.keys() | {ordre.compteur_id})
         for portee, compte, maximum in (
             ("coupures sur le réseau en 10 s", len(recentes), cfg.max_coupures_fenetre),
-            ("compteurs coupés sans quorum", total, cfg.max_compteurs_coupes),
+            ("compteurs coupés sans quorum en 24 h", total, cfg.max_compteurs_coupes),
         ):
             if compte > maximum:
                 return etat, VerdictMasse(
                     False, Raison.LIMITE_CUMULEE,
                     {**details, "portee": portee, "n_cumul": compte, "maximum": maximum},
                 )
-        etat.compteurs_coupes.add(ordre.compteur_id)
-    else:
-        etat.compteurs_coupes.discard(ordre.compteur_id)
     return etat, VerdictMasse(True, None, details)
+
+
+def enregistrer_execution(
+    etat: EtatMasse, ordre: Ordre, maintenant_ms: int, sans_approbation: bool
+) -> None:
+    """À appeler une fois l'ordre EXÉCUTÉ : un ordre gelé ou refusé ne compte jamais."""
+    if ordre.commande == Commande.RETABLISSEMENT:
+        etat.compteurs_coupes.pop(ordre.compteur_id, None)
+    elif ordre.commande == Commande.COUPURE and sans_approbation:
+        etat.compteurs_coupes[ordre.compteur_id] = maintenant_ms

@@ -1,4 +1,4 @@
-import type { Demande } from "../lib/api";
+import type { Demande, Plan } from "../lib/api";
 import { useCallback, useEffect, useReducer, useRef } from "react";
 import {
   api,
@@ -164,6 +164,12 @@ export function useSysteme() {
     },
     async refuser(d: Demande, qui: string, code: string) {
       try { await api.refuser(d, qui, code); } catch (e) { dispatch({ t: "erreur", message: (e as Error).message }); }
+    },
+    async proposerPlan(compteurs: string[], heures: number) {
+      try { await api.proposerPlan(compteurs, Math.round(heures * 3_600_000)); } catch (e) { dispatch({ t: "erreur", message: (e as Error).message }); }
+    },
+    async approuverPlan(p: Plan, qui: string, code: string) {
+      try { await api.approuverPlan(p, qui, code); dispatch({ t: "erreur", message: null }); } catch (e) { dispatch({ t: "erreur", message: (e as Error).message }); }
     },
     async avancer(ms: number) {
       try { await api.avancer(ms); } catch (e) { dispatch({ t: "erreur", message: (e as Error).message }); }

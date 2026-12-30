@@ -13,6 +13,10 @@ class LiaisonDejaPrise(RuntimeError):
     """La liaison réservée à la passerelle a déjà été remise."""
 
 
+class TerrainInjoignable(RuntimeError):
+    """Le programme « terrain » n'a pas confirmé l'exécution."""
+
+
 class LiaisonPasserelle:
     """Capacité d'écriture sur le réseau, remise une seule fois à la passerelle."""
 
@@ -37,6 +41,10 @@ class ReseauSimule:
         self._isoles: set[str] = set()
         self._liaison_remise = False
         self.nb_ordres_appliques = 0
+        self._terrain = None  # lien réseau facultatif vers le programme « terrain »
+
+    def brancher_terrain(self, lien) -> None:
+        self._terrain = lien
 
     # --- accès réservé à la passerelle -------------------------------------------------
     def recuperer_liaison(self) -> LiaisonPasserelle:
@@ -53,6 +61,8 @@ class ReseauSimule:
             raise KeyError(f"compteur inconnu : {compteur_id}")
         if compteur.concentrateur in self._isoles:
             return False
+        if self._terrain is not None:
+            self._terrain.envoyer(compteur_id, commande)  # lève TerrainInjoignable si non confirmé
         if commande == Commande.COUPURE:
             self._alimente[compteur_id] = False
         elif commande == Commande.RETABLISSEMENT:

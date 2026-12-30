@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from audit.journal import Journal
 from control.centre import CentreControle
+from shield.auth import EtatAuth
 from shield.config import Configuration
 from shield.decision import AutomateReponse
 from shield.gateway import Passerelle, construire_passerelle
@@ -33,13 +34,15 @@ def construire_systeme(
     journal: Journal | None = None,
     debut_ms: int = 1_000_000,
     seq_initiale: int = 0,
+    etat_auth: EtatAuth | None = None,
 ) -> Systeme:
     cfg = cfg or Configuration()
     topo = generer_topologie(cfg.simulation)
     horloge = HorlogeVirtuelle(debut_ms)
     reseau = ReseauSimule(topo)
     cles = GestionnaireCles(cle_maitre) if cle_maitre else GestionnaireCles.depuis_environnement()
-    passerelle = construire_passerelle(cfg, cles, reseau, horloge, journal, seq_initiale)
+    passerelle = construire_passerelle(cfg, cles, reseau, horloge, journal, seq_initiale,
+                                        etat_auth)
     centre = CentreControle(cles, horloge, topo, cfg.simulation.graine)
     automate = AutomateReponse(passerelle, cfg.automate)
     return Systeme(cfg, topo, horloge, reseau, cles, passerelle, centre, journal, automate)

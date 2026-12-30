@@ -13,9 +13,10 @@ import time
 from typing import Callable
 
 from audit.journal import Journal
-from shield import auth, mass, quorum
+from shield import auth, mass, plans, quorum
 from shield.config import Configuration
 from shield.events import (
+    Commande,
     Decision,
     Evenement,
     Ordre,
@@ -24,7 +25,7 @@ from shield.events import (
 )
 from shield.keys import GestionnaireCles
 from sim.clock import HorlogeVirtuelle
-from sim.reseau import LiaisonPasserelle
+from sim.reseau import LiaisonPasserelle, TerrainInjoignable
 from sim.topology import Topologie
 
 Ecouteur = Callable[[Evenement], None]
@@ -40,6 +41,7 @@ class Passerelle:
         horloge: HorlogeVirtuelle,
         journal: Journal | None = None,
         seq_initiale: int = 0,
+        etat_auth: auth.EtatAuth | None = None,
     ) -> None:
         self.cfg = cfg
         self._cles = cles
@@ -47,7 +49,8 @@ class Passerelle:
         self.topologie = topo
         self.horloge = horloge
         self.journal = journal
-        self.etat_auth = auth.EtatAuth()
+        self.etat_auth = etat_auth if etat_auth is not None else auth.EtatAuth()
+        self.etat_plans = plans.EtatPlans()
         self.etat_masse = mass.EtatMasse()
         self.etat_quorum = quorum.EtatQuorum()
         self.indisponible = False  # mode dégradé
@@ -149,12 +152,16 @@ class Passerelle:
             return self._emettre(ordre, 1, Decision.REJETE, Raison.ZONE_INCOHERENTE)
 
         # Niveau 2 : disjoncteur de masse et sites critiques.
+        plan = None
+        if ordre.commande == Commande.COUPURE and compteur.critique is None and not self.confinement:
+            plan = self.etat_plans.couvre(ordre.operateur, ordre.compteur_id, maintenant)
         _, vm = mass.evaluer(
             ordre,
             self.etat_masse,
             self.cfg.masse,
             maintenant,
             site_critique=compteur.critique is not None,
+            planifie=plan is not None,
         )
         if not vm.passe:
             return self._geler(ordre, vm.raison, vm.details)
@@ -163,7 +170,12 @@ class Passerelle:
         if self.confinement and ordre.sensible:
             return self._geler(ordre, Raison.CONFINEMENT_QUORUM_REQUIS, vm.details)
 
-        return self._livrer(ordre, 2, Raison.ORDRE_VALIDE, vm.details)
+        if plan is None:
+            return self._livrer(ordre, 2, Raison.ORDRE_VALIDE, vm.details, sans_approbation=True)
+        evt = self._livrer(ordre, 2, Raison.ORDRE_VALIDE, {**(vm.details or {}), "plan_id": plan.id})
+        if evt.decision == Decision.ACCEPTE:
+            plan.faits.add(ordre.compteur_id)
+        return evt
 
     def _geler(self, ordre: Ordre, raison: Raison, details: dict | None) -> Evenement:
         _, demande = quorum.creer_demande(
@@ -174,14 +186,45 @@ class Passerelle:
         return self._emettre(ordre, 2, Decision.GELE, raison, det)
 
     def _livrer(
-        self, ordre: Ordre, niveau: int, raison: Raison, details: dict | None = None
+        self, ordre: Ordre, niveau: int, raison: Raison, details: dict | None = None,
+        sans_approbation: bool = False,
     ) -> Evenement:
-        ok = self._liaison.appliquer(ordre.compteur_id, ordre.commande)
+        try:
+            ok = self._liaison.appliquer(ordre.compteur_id, ordre.commande)
+        except TerrainInjoignable:
+            return self._emettre(ordre, niveau, Decision.REJETE, Raison.TERRAIN_INJOIGNABLE, details)
         if not ok:
             return self._emettre(
                 ordre, niveau, Decision.REJETE, Raison.CONCENTRATEUR_ISOLE, details
             )
+        if not self.sans_protection:
+            mass.enregistrer_execution(
+                self.etat_masse, ordre, self.horloge.maintenant(), sans_approbation
+            )
         return self._emettre(ordre, niveau, Decision.ACCEPTE, raison, details)
+
+    # --- plans de travaux --------------------------------------------------------------
+    def proposer_plan(self, operateur: str, compteurs: list[str], duree_ms: int) -> plans.Plan:
+        for cid in compteurs:
+            c = self.topologie.compteur(cid)
+            if c is None:
+                raise quorum.ErreurQuorum(f"Compteur inconnu : {cid}")
+            if c.critique:
+                raise quorum.ErreurQuorum("Un site critique ne peut pas figurer dans un plan de travaux.")
+        plan = plans.proposer(self.etat_plans, operateur, compteurs, duree_ms, self.cfg.masse,
+                              self.horloge.maintenant())
+        self._emettre(None, 2, Decision.GELE, Raison.PLAN_PROPOSE,
+                      {"nb_compteurs": len(plan.compteurs), "empreinte": plan.empreinte},
+                      acteur=operateur, cible=plan.id, type_=TypeEvenement.ORDRE)
+        return plan
+
+    def approuver_plan(self, plan_id: str, approbateur: str) -> plans.Plan:
+        plan = plans.approuver(self.etat_plans, plan_id, approbateur, self.cfg.masse,
+                               self.horloge.maintenant())
+        self._emettre(None, 2, Decision.ACCEPTE if plan.actif else Decision.GELE, Raison.PLAN_SIGNE,
+                      {"approbations": len(plan.approbations), "actif": plan.actif},
+                      acteur=approbateur, cible=plan.id, type_=TypeEvenement.ORDRE)
+        return plan
 
     # --- quorum ------------------------------------------------------------------------
     def approuver(self, demande_id: str, approbateur: str) -> list[Evenement]:
@@ -294,8 +337,10 @@ def construire_passerelle(
     horloge: HorlogeVirtuelle,
     journal: Journal | None = None,
     seq_initiale: int = 0,
+    etat_auth: auth.EtatAuth | None = None,
 ) -> Passerelle:
     """Seule fabrique autorisée à prendre la liaison du réseau."""
     return Passerelle(
-        cfg, cles, reseau.recuperer_liaison(), reseau.topologie, horloge, journal, seq_initiale
+        cfg, cles, reseau.recuperer_liaison(), reseau.topologie, horloge, journal, seq_initiale,
+        etat_auth
     )

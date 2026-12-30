@@ -55,6 +55,9 @@ class Raison(str, Enum):
     SCORE_Z_ELEVE = "score_z_eleve"
     DERIVE_CUSUM = "derive_cusum"
     COMPTEURS_MUETS = "compteurs_muets"
+    TERRAIN_INJOIGNABLE = "terrain_injoignable"
+    PLAN_PROPOSE = "plan_propose"
+    PLAN_SIGNE = "plan_signe"
     CONCENTRATEUR_FIGE = "concentrateur_fige"
     CONCENTRATEUR_EN_QUARANTAINE = "concentrateur_en_quarantaine"
     CHANGEMENT_ETAT = "changement_etat"
@@ -83,6 +86,9 @@ LIBELLES_RAISON: dict[Raison, str] = {
     Raison.BILAN_ENERGIE_ANORMAL: "Bilan d'énergie anormal au transformateur",
     Raison.SCORE_Z_ELEVE: "Mesure très éloignée du comportement habituel",
     Raison.DERIVE_CUSUM: "Dérive lente détectée",
+    Raison.TERRAIN_INJOIGNABLE: "Concentrateurs injoignables : ordre non exécuté",
+    Raison.PLAN_PROPOSE: "Plan de travaux proposé",
+    Raison.PLAN_SIGNE: "Plan de travaux signé par un approbateur",
     Raison.COMPTEURS_MUETS: "Des compteurs ne transmettent plus leurs mesures",
     Raison.CONCENTRATEUR_FIGE: "Concentrateur aux mesures figées",
     Raison.CONCENTRATEUR_EN_QUARANTAINE: "Concentrateur placé en quarantaine",
@@ -90,8 +96,8 @@ LIBELLES_RAISON: dict[Raison, str] = {
     Raison.PROTECTION_DESACTIVEE: "Protection désactivée (démonstration « sans Shield »)",
 }
 
-_HEX32 = re.compile(r"^[0-9a-f]{32}$")
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+_HEX32 = re.compile(r"[0-9a-f]{32}")  # avec fullmatch : « $ » accepterait un saut de ligne final
+_HEX64 = re.compile(r"[0-9a-f]{64}")
 
 
 class Ordre(BaseModel):
@@ -110,14 +116,14 @@ class Ordre(BaseModel):
     @field_validator("nonce")
     @classmethod
     def _nonce_valide(cls, v: str) -> str:
-        if not _HEX32.match(v):
+        if not _HEX32.fullmatch(v):
             raise ValueError("le nonce doit contenir 32 caractères hexadécimaux")
         return v
 
     @field_validator("etiquette")
     @classmethod
     def _etiquette_valide(cls, v: str) -> str:
-        if not _HEX64.match(v):
+        if not _HEX64.fullmatch(v):
             raise ValueError("l'étiquette doit contenir 64 caractères hexadécimaux")
         return v
 

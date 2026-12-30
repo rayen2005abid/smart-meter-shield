@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { CarteQuartier } from "./components/CarteQuartier";
 import { ReponsePanel } from "./components/ReponsePanel";
 import { ApprobationsPanel } from "./components/ApprobationsPanel";
+import { PlansPanel } from "./components/PlansPanel";
 import { FluxEvenements } from "./components/FluxEvenements";
 import { ConsoleScenarios } from "./components/ConsoleScenarios";
 import { JournalMetriques } from "./components/JournalMetriques";
@@ -60,6 +61,12 @@ export default function App() {
               <span className={`h-2 w-2 rounded-full ${etat.connecte ? "" : "respiration"}`} style={{ background: etat.connecte ? "#5fd6a4" : "#ff9340" }} />
               {etat.connecte ? fr.connexion.connecte : fr.connexion.deconnecte}
             </p>
+            {systeme?.terrain && (
+              <p className="flex items-center gap-1.5 text-sm text-white/75" role="status">
+                <span className="h-2 w-2 rounded-full" style={{ background: systeme.terrain.relie ? "#5fd6a4" : "#ff5a6a" }} />
+                {systeme.terrain.relie ? fr.terrain.relie : fr.terrain.coupe}
+              </p>
+            )}
             <Bouton variante="marine" onClick={() => setComparaison(true)} disabled={!topologie} className="!border-or-doux !text-or-doux">{fr.comparaison.bouton}</Bouton>
             <Bouton variante="marine" onClick={() => setPresentation((v) => !v)} aria-pressed={presentation} titre="Raccourci : P">
               {presentation ? fr.presentation.quitter : fr.presentation.activer}
@@ -132,6 +139,7 @@ export default function App() {
         <aside className="flex min-h-0 flex-col divide-y divide-filet overflow-y-auto border-l border-filet bg-surface lg:max-h-full" aria-label="Réponse et décisions">
           {systeme && <ReponsePanel systeme={systeme} evenements={etat.evenements} />}
           {systeme && <ApprobationsPanel systeme={systeme} approuver={actions.approuver} refuser={actions.refuser} avancer={actions.avancer} />}
+          {!presentation && systeme && topologie && <PlansPanel systeme={systeme} topologie={topologie} proposer={actions.proposerPlan} approuver={actions.approuverPlan} />}
           <FluxEvenements evenements={etat.evenements} />
           {!presentation && systeme && <JournalMetriques systeme={systeme} metriques={etat.metriques} />}
         </aside>

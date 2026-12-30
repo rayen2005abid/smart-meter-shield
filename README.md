@@ -40,6 +40,28 @@ Les approbations sont signées : le serveur affiche au démarrage le code de cha
 
 Mesures : `.\.venv\Scripts\python.exe -m bench.campagnes` (écrit `bench/resultats.json`).
 
+## Démonstration en trois programmes
+
+Le centre de contrôle, la passerelle et les concentrateurs tournent séparément et se parlent par
+le réseau (ici sur la même machine). Un terminal PowerShell par programme :
+
+```
+.\.venv\Scripts\python.exe -m terrain
+$env:SMS_TERRAIN_URL="http://127.0.0.1:8100"; .\.venv\Scripts\python.exe -m api
+.\.venv\Scripts\python.exe -m control
+```
+
+Dans le troisième : `coupure cpt-0012`, `rejeu cpt-0015`, `faux cpt-0014`, `rafale 60`. Le terminal
+du terrain n'affiche que les ordres réellement exécutés. Un message envoyé directement au terrain
+sans la clé de la passerelle est refusé.
+
+**Plans de travaux** : au-delà de 40 compteurs coupés sans approbation en 24 h, les coupures sont
+gelées. Pour un chantier légitime, proposer un plan dans l'interface, le faire signer par deux
+approbateurs, puis lancer `travaux 60`. Le seuil de rafale et les sites critiques restent protégés.
+
+Limites : HTTP sans TLS (ordres signés mais lisibles), clés dans des fichiers locaux, protocole
+réel des concentrateurs (par exemple DLMS/COSEM) à intégrer avec la STEG.
+
 ## Tests
 
 ```
@@ -49,10 +71,11 @@ Mesures : `.\.venv\Scripts\python.exe -m bench.campagnes` (écrit `bench/resulta
 ## Structure
 
 - `sim/` : horloge virtuelle, topologie (1 000 compteurs), courbes de charge, transformateurs, réseau simulé.
-- `control/` : centre de contrôle simulé, ordres légitimes signés.
+- `control/` : centre de contrôle simulé et poste de l'opérateur (`python -m control`).
 - `shield/` : la passerelle. `auth` (niveau 1), `mass` (niveau 2), `quorum` (2 sur 3), `stat` (niveau 3), `decision` (automate), `keys`, `gateway`.
 - `attacks/` : scénarios S1 à S6.
 - `audit/` : journal chaîné par hachage, rapport d'incident pour l'ANCS.
+- `terrain/` : programme des concentrateurs simulés (mode réseau).
 - `api/` : FastAPI, REST et WebSocket.
 - `tests/` : tests unitaires, scénarios de bout en bout, test d'architecture.
 

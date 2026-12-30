@@ -1,8 +1,8 @@
 {
   "forges_bloques_pct": 100.0,
   "latence_ms": {
-    "mediane": 0.034,
-    "p95": 0.081
+    "mediane": 0.045,
+    "p95": 0.106
   },
   "gel_rafale_ms_max": 198,
   "detection_pct": {

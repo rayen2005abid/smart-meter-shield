@@ -15,7 +15,14 @@ export interface Demande {
   expire_ms: number;
 }
 
+export interface Plan {
+  id: string; operateur: string; nb_compteurs: number; duree_ms: number; expire_ms: number;
+  actif: boolean; approbations: string[]; nb_faits: number; empreinte: string;
+}
+
 export interface EtatSysteme {
+  plans: Plan[];
+  terrain: { relie: boolean; url: string } | null;
   horloge_ms: number;
   reponse: { etat: string; libelle: string; niveau: number; depuis_ms: number };
   confinement: boolean;
@@ -101,12 +108,14 @@ const post = <T>(chemin: string, corps?: unknown) =>
   appel<T>(chemin, { method: "POST", body: corps === undefined ? undefined : JSON.stringify(corps) });
 
 /** Signature HMAC-SHA256 faite dans le navigateur : le code ne circule jamais. */
-async function signer(code: string, d: Demande, action: string) {
+async function signerTexte(code: string, texte: string) {
   const enc = new TextEncoder();
   const cle = await crypto.subtle.importKey("raw", enc.encode(code.trim()), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const sig = await crypto.subtle.sign("HMAC", cle, enc.encode(`${d.id}|${action}|${d.compteur_id}|${d.commande}`));
+  const sig = await crypto.subtle.sign("HMAC", cle, enc.encode(texte));
   return Array.from(new Uint8Array(sig), (o) => o.toString(16).padStart(2, "0")).join("");
 }
+const signer = (code: string, d: Demande, action: string) =>
+  signerTexte(code, `${d.id}|${action}|${d.compteur_id}|${d.commande}`);
 
 export interface Inspection {
   cas: string; ordre: Record<string, string | number>; octets_signes: string; decision: string; raison: string;
@@ -137,6 +146,9 @@ export const api = {
     post(`/api/approbations/${d.id}/approuver`, { approbateur, signature: await signer(code, d, "approuver") }),
   refuser: async (d: Demande, approbateur: string, code: string) =>
     post(`/api/approbations/${d.id}/refuser`, { approbateur, signature: await signer(code, d, "refuser") }),
+  proposerPlan: (compteurs: string[], duree_ms: number) => post<Plan>("/api/plans", { compteurs, duree_ms }),
+  approuverPlan: async (p: Plan, approbateur: string, code: string) =>
+    post<Plan>(`/api/plans/${p.id}/approuver`, { approbateur, signature: await signerTexte(code, `${p.id}|plan|${p.empreinte}`) }),
   inspecter: (cas: string) => appel<Inspection>(`/api/inspecteur/${cas}`),
   surveillance: () => appel<Surveillance>("/api/surveillance"),
   injecter: (type: string) => post<Surveillance>(`/api/surveillance/injecter/${type}`),
